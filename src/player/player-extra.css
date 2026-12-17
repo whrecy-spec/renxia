@@ -1,0 +1,89 @@
+/* ==========================================================================
+   播放器附加样式：物品 / 关系 HUD + 「上一念」结算细目
+   单独成文件（不改 style.css），样式与现有简牍 / 水墨主题保持一致。
+   ========================================================================== */
+
+/* 人生途中：状态栏下方的物品 / 关系小栏（没有物品也没有关系时整块不渲染） */
+.hud-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: -12px 0 18px;
+  padding: 0 0 9px;
+  border-bottom: 1px dashed #ddd0b6;
+  font-family: var(--kai);
+  font-size: 13px;
+  color: var(--ink-2);
+  letter-spacing: 0.5px;
+}
+
+/* 单条「物品 / 关系」；结局页「身后之名」也用同一套标记 */
+.hud-line {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.hud-label {
+  color: var(--ink-3);
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+.hud-value {
+  color: var(--ink);
+}
+.hud-hint {
+  color: var(--ink-3);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
+
+/* 结局「身后之名」里的物品 / 关系：与其它终值同一行距 */
+.end-stats .hud-line {
+  font-family: var(--kai);
+  font-size: 13px;
+}
+
+/* 「上一念」里本次获得 / 失去的物品、关系、状态 */
+.last-resolve-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+  font-family: var(--kai);
+  font-size: 13px;
+}
+.last-resolve-extra.is-gain {
+  color: #3b6247;
+}
+.last-resolve-extra.is-loss {
+  color: #8a5a4a;
+}
+
+/* 「观其一生」编年史里追加的物品/关系/状态变化：紧跟属性变化之后，字号更小 */
+.log-extras {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin-left: 6px;
+  font-family: var(--kai);
+  font-size: 12.5px;
+}
+.log-extra.is-gain {
+  color: #3b6247;
+}
+.log-extra.is-loss {
+  color: #8a5a4a;
+}
+
+/* 手机端：小栏不挤占正文 */
+@media (max-width: 720px) {
+  .hud-extra {
+    font-size: 12.5px;
+    gap: 3px 14px;
+  }
+  .end-stats .hud-line,
+  .last-resolve-extras {
+    font-size: 12.5px;
+  }
+}

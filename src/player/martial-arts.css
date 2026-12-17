@@ -1,0 +1,41 @@
+.martial-arts-status {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  color: #3e5746;
+  background: #f2f4e9;
+  border: 1px solid #ccd5c1;
+  border-radius: 5px;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.martial-arts-status > b { padding-top: 1px; font: 17px/1.55 var(--kai); white-space: nowrap; }
+.martial-arts-status > span { color: #5b6956; padding: 2px 0; }
+.martial-arts-status ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 7px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 90px;
+  overflow: auto;
+}
+.martial-arts-status li {
+  max-width: 100%;
+  padding: 2px 9px;
+  color: #324c3b;
+  background: #e0eadb;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.player-stage.screen-play:has(.martial-arts-status) { overflow: clip; }
+.screen-play .martial-arts-status {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 5;
+  box-shadow: 0 2px 8px #45533b12;
+}

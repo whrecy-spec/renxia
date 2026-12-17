@@ -1,0 +1,27 @@
+.duel {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 16px clamp(10px, 3vw, 22px);
+  border-block: 1px solid #99805980;
+  background: #ae905414;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.duel-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.duel-pair strong { font: 600 18px var(--book-serif, serif); }
+.duel-pair > :last-child { text-align: right; }
+.duel-track { margin: 6px 0; height: 6px; background: #98836535; }
+.duel-track > div { height: 100%; background: #397465; }
+.duel-pair > :last-child .duel-track > div { margin-left: auto; background: #a44932; }
+.duel-report { margin: 14px 0; font-size: 1rem; }
+.duel-turn { margin-bottom: 7px; }
+.duel details { margin-top: 10px; font-size: .9em; }
+.duel summary { cursor: pointer; }
+.duel-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.duel-actions button { min-height: 42px; }
+@media (prefers-reduced-motion: no-preference) {
+  .duel-track > div { transition: width .32s ease-out; }
+  .duel-turn { animation: duel-in .26s ease-out; }
+  @keyframes duel-in { from { opacity: 0; transform: translateY(5px); } }
+}

@@ -1,0 +1,26 @@
+.app dialog.share-dialog {
+  width: min(500px,95vw);
+  margin: auto;
+  padding: clamp(18px, 3vw, 30px);
+  background: #fffdf6;
+  border: 1px solid #c1ccbb;
+  border-radius: 14px;
+  box-shadow: 0 10px 60px #152c2838;
+  overflow-wrap: anywhere;
+  color: #25463b;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: normal;
+}
+.share-dialog::backdrop { background:#102a248a; }
+.share-dialog h2 { margin:0; font:24px/1.35 var(--kai); }
+.share-dialog .share-omits { color:#536556; font-size:13px; }
+.share-dialog .share-warn { color:#933518; }
+.share-dialog .share-choices { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 12px; }
+.app .share-dialog .share-choices button {
+  flex:1 1 164px;
+  display:grid; gap:4px;
+  padding:16px 8px; text-align:center;
+  height:auto; font-size:15px; white-space: normal;
+}
+.share-choices span { font-size:12px; opacity:.88; }

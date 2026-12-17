@@ -1,0 +1,41 @@
+{
+  "name": "renxia",
+  "private": true,
+  "version": "0.1.0-alpha.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "任侠 · 可视化人生模拟器编辑器与播放器",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "licenses": "node scripts/notices.mjs",
+    "build": "npm run check && npm run licenses && vite build && npm run local:build",
+    "local:build": "node scripts/build-local.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 5274 --strictPort",
+    "sim": "tsx src/cli/sim.ts",
+    "share:build": "tsx scripts/build-share.ts",
+    "test": "vitest run --maxWorkers=3 --minWorkers=1",
+    "sync": "npm run build && npm run sync:serve",
+    "sync:sdk": "node scripts/install-provider.mjs",
+    "sync:serve": "tsx scripts/start-sync.ts"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^30.1.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^3.0.0"
+  }
+}

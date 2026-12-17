@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 820" width="1600" height="820">
+  <title>薄暮归舟</title>
+  <defs>
+    <linearGradient id="dusk" x2="0" y2="1">
+      <stop stop-color="#789ea1"/><stop offset=".42" stop-color="#edd3ac"/>
+      <stop offset=".7" stop-color="#fac88a"/><stop offset="1" stop-color="#e4cfac"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fff5ce"/><stop offset=".45" stop-color="#ffd697" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#fed496" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="river" x2=".16" y2="1">
+      <stop stop-color="#d5c9a7"/><stop offset=".4" stop-color="#8db1a7"/><stop offset="1" stop-color="#376967"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#386564"/><stop offset="1" stop-color="#abc3b0"/>
+    </linearGradient>
+    <linearGradient id="mist" x2="0" y2="1">
+      <stop stop-color="#f9dfae" stop-opacity="0"/><stop offset="1" stop-color="#fff0c7" stop-opacity=".7"/>
+    </linearGradient>
+    <linearGradient id="glow" x2="0" y2="1">
+      <stop stop-color="#ffdfa3"/><stop offset="1" stop-color="#ffe4ae" stop-opacity="0"/>
+    </linearGradient>
+    <path id="spruce" d="M0 0l-11 -1 7 -3 -25 1q8 -3 19 -14l-12 3 10 -11 -11 3q12 -9 18 -21l-8 3q7 -7 13 -30 1 17 11 29l-7 -2q7 12 17 18l-9 -1 13 11 -11 -3 16 13 -25 -1 6 4z"/>
+    <path id="swallow" d="M0 0q14 -2 20 5 5 -10 24 -13Q30 -3 21 11 12 4 0 0Z"/>
+    <path id="ripples" d="M-124 0h56m11 4h89m3 -5h19m8 1h40m-155 7h29m-66 2h43m48 4h42m13 4h24m-140 -1h28m-28 5h83"/>
+  </defs>
+  <path fill="url(#dusk)" d="M0 0h1600v495H0z"/>
+  <circle cx="1124" cy="277" r="395" fill="url(#halo)"/>
+  <circle cx="1124" cy="277" r="80" fill="#fff4ce"/>
+  <path fill="#fff1d2" opacity=".55" d="M797 275l328 -6 -73 7 210 6H924l54 -4zm224 -97 301 -38 75 5 171 -13 -156 25 -114 -1zM465 149l239 17 -54 3 142 14 -279 -13z"/>
+  <path fill="#758e85" opacity=".48" d="M0 272l174 -60 98 62 88 -29 89 24 89 -65 57 -25 132 82 97 34 45 -8 50 23 38 11 83 46 116 -31 40 -26 54 -5 25 -33 18 -1 96 -100 56 -9 155 -95v422H0Z"/>
+  <path fill="url(#mist)" d="M0 241h1600v248H0z"/>
+  <path fill="url(#ridge)" opacity=".88" d="M0 345l133 -122 47 -13 78 58 60 18 38 -16 49 31 79 -96 40 -12 55 -82 16 6 29 62 31 4 26 24 23 49 32 18 55 26 79 20 31 32 97 17 55 31 113 1 90 -53 72 -22 65 -60 27 1 50 -72 66 -33 64 -89v383H0Z"/>
+  <path fill="#dbe0b8" opacity=".26" d="M599 122l5 107 46 21 -28 11 53 18 -52 -63zm746 227 54 -68 16 1 -14 24z"/>
+  <path fill="url(#mist)" d="M0 301h1600v164H0z"/>
+  <path fill="#437977" d="M0 135l158 84 97 -88 59 17 63 115 52 20 30 22 53 -10 20 24 37 5 32 38 111 10 43 14 57 6 93 42 -578 9L0 468zM1600 197l-78 41 -51 91 -51 3 -54 48 -58 10 -58 34 -98 30 448 11z"/>
+  <path fill="url(#river)" d="M0 443h1600v377H0z"/>
+  <path fill="url(#glow)" d="M1058 443h132l107 354H944z"/>
+  <path fill="#244f4c" d="M0 256l110 54 129 -20 51 67 68 -4 90 39 57 4 62 33 136 13 89 27 48 5H0zM1600 342l-66 13 -20 31 -74 17 -87 50 -62 8 -51 12 360 3z"/>
+  <path fill="#284b48" opacity=".35" d="M0 474h788l-232 25 117 16 -169 34H0zM1600 476h-344l107 7 -31 16 268 42z"/>
+  <g stroke="#fce3ad" stroke-width="2" opacity=".84">
+    <use href="#ripples" transform="translate(1115 455) scale(.78 .8)"/>
+    <use href="#ripples" transform="translate(1120 487) scale(-.8 .75)"/>
+    <use href="#ripples" transform="translate(1160 516) scale(1.2 1)"/>
+    <use href="#ripples" transform="translate(1097 559) scale(-1.5 1.4)"/>
+    <use href="#ripples" transform="translate(1143 636) scale(1.1 1.4)"/>
+  </g>
+  <g stroke="#edf1cd" opacity=".46">
+    <use href="#ripples" transform="translate(796 499) scale(1.6 .9)"/>
+    <use href="#ripples" transform="translate(1311 572) scale(1.7 .9)"/>
+    <use href="#ripples" transform="translate(802 681) scale(2.7 1.7)"/>
+  </g>
+  <g fill="#294e47">
+    <use href="#swallow" transform="translate(867 176) scale(.7) rotate(20)"/>
+    <use href="#swallow" transform="translate(907 211) scale(.92) rotate(-9)"/>
+    <use href="#swallow" transform="translate(976 190) scale(.53)"/>
+    <use href="#swallow" transform="translate(942 248) scale(.4)"/>
+  </g>
+  <g transform="translate(1008 589)" fill="#163c3b">
+    <path d="M-61 -7q69 11 129 -5L49 6 -41 8zM-30 -5v-20H9v19zM-42 -23q24 -18 64 -3l-3 5z"/>
+    <path fill="#ffca7a" d="M-24 -18h11v10h-11zm16 0H2v10H-8z"/>
+    <path d="M37 -7l-2 -13 6 -10 4 1 2 12 6 9zM34 -28l7 -6 9 4z"/>
+    <path stroke="#143637" stroke-width="2" d="M33 -26l49 43"/>
+    <path opacity=".32" d="M-46 11h100L9 16l23 4 -38 3 16 4 -31 2 -15 -16z"/>
+  </g>
+  <g fill="#193f3c">
+    <path d="M1600 448l-87 52 -55 113 -66 9 -82 61 -26 1 -21 27 -140 34 -146 75h623zM0 508l129 10 150 96 170 30 77 63 111 23 147 90H0z"/>
+    <use href="#spruce" transform="translate(1537 543) scale(4.5)"/>
+    <use href="#spruce" transform="translate(1465 622) scale(2.9)"/>
+    <use href="#spruce" transform="translate(1415 644) scale(2.1)"/>
+    <use href="#spruce" transform="translate(1357 667) scale(1.3)"/>
+    <use href="#spruce" transform="translate(1281 711) scale(.98)"/>
+    <use href="#spruce" transform="translate(1260 719) scale(.65)"/>
+  </g>
+  <path d="M1600 539l-132 140 -93 22 -42 50 -142 69h409z" fill="#123433"/>
+</svg>

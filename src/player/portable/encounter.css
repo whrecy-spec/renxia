@@ -1,0 +1,130 @@
+/* 独立于编辑器和播放器的布局，使用原生对话框锁定背景交互。 */
+dialog.first-meeting {
+  width: min(900px, 95vw, 139dvh);
+  height: min(620px, 89dvh, 126vw);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  border: 1px solid #bda56c;
+  border-radius: 5px;
+  padding: 0;
+  background: #112e32;
+  box-shadow: 0 30px 100px #04171885;
+  overflow: hidden;
+}
+.first-meeting::backdrop { background: #07191bd6; backdrop-filter: blur(6px); }
+.first-meeting .meeting-scene, .first-meeting .meeting-scene:hover {
+  display: block; width: 100%; height: 100%; border: 0; padding: 0;
+  position: relative; isolation: isolate; overflow: hidden; cursor: pointer;
+  background: radial-gradient(ellipse at 69% 47%, #9bad9d, #3c6968 44%, #132e36 92%);
+  font-family: 'STKaiti', 'KaiTi', 'Kaiti SC', 'Songti SC', serif;
+  color: #fff4d5; border-radius: 0; box-shadow: none; transform: none;
+  container-type: size; white-space: normal;
+}
+.meeting-scene:focus-visible { outline: 2px solid #fff0c0; outline-offset: -6px; }
+.meeting-scene::after {
+  content: ''; position: absolute; inset: 10px;
+  border: 1px solid #efd69c5e; pointer-events: none;
+}
+.meeting-scene > * { position: absolute; pointer-events: none; }
+.meeting-hills {
+  inset: 0; background: var(--workspace-landscape, url('../../assets/mountains.svg')) center / cover;
+  mix-blend-mode: multiply; opacity: .77;
+}
+.meeting-moon {
+  width: min(50cqw, 73cqh); aspect-ratio: 1; top: 8%; left: 40%;
+  border-radius: 50%; background: linear-gradient(160deg,#fff6d5, #e6d3aaab 62%, #ffffed33);
+  box-shadow: 0 0 55px #f5dca155, 0 0 110px #ffe6ac44, inset 0 0 24px #fff3cc;
+  opacity: .9;
+}
+.meeting-mist {
+  inset: 0 -40%; opacity: .7;
+  background: radial-gradient(ellipse 47% 9% at 46% 70%, #e2eee6aa, transparent),
+    radial-gradient(ellipse 37% 6% at 62% 36%, #fff4d47d, transparent);
+}
+.meeting-art {
+  height: 127%; width: auto; max-width: 76%; object-fit: contain; object-position: center top;
+  top: 5%; left: 65%; transform: translateX(-50%);
+  filter: drop-shadow(0 9px 17px #1b323535);
+}
+.meeting-print {
+  left: 65%; top: 39%; transform: translate(-50%,-50%) rotate(-6deg);
+  font-size: min(30cqw, 36cqh); color: #274442;
+}
+.meeting-shade {
+  inset: 0;
+  background: linear-gradient(90deg,#0a242bd9,transparent 48%),linear-gradient(0deg,#092328ab,transparent 24%);
+}
+.meeting-inscription {
+  left: 7%; top: 12%; height: 76%; width: 30%;
+  display: flex; align-items: center; justify-content: center; gap: 1.8cqw;
+  text-shadow: 0 2px 9px #081c21;
+}
+.meeting-name, .meeting-subtitle, .meeting-seal {
+  writing-mode: vertical-rl; line-height: 1.16; letter-spacing: .14em;
+  font-weight: 400; white-space: nowrap;
+}
+.meeting-name { font-size: min(10cqw, 64cqh / var(--letters)); }
+.meeting-subtitle {
+  font-size: min(2.75cqw, 4cqh); color: #f2dfad; letter-spacing: .23em;
+  max-height: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+.meeting-subtitle::before { content: ''; display: inline-block; height: 6cqh; width: 1px; background: #d4b776; margin-bottom: 2cqh; vertical-align: middle; }
+.meeting-seal {
+  align-self: flex-end; margin-bottom: 7cqh; padding: .32em .21em;
+  background: #9d392a; color: #ffdfad; border: 1px solid #f3c68c;
+  box-shadow: 0 0 0 2px #963625; text-shadow: none; font-size: min(2.1cqw, 3cqh); transform: rotate(-5deg);
+}
+.meeting-hint { right: 5%; bottom: 6%; color: #fff5db; letter-spacing: .16em; font: 14px 'Microsoft YaHei',sans-serif; text-shadow: 0 1px 4px #162622; }
+.meeting-flowers { inset: 0; overflow: hidden; }
+.meeting-flowers i { position: absolute; width: 1em; height: 1em; }
+.meeting-flowers b { display: block; width: 100%; height: 100%; }
+.meeting-flowers b::before, .meeting-flowers b::after {
+  content: ''; position: absolute; inset: 34% 5%; border-radius: 45%; background: #fbe3a1;
+  box-shadow: 0 0 5px #ffe4a188;
+}
+.meeting-flowers b::after { transform: rotate(90deg); }
+@media (max-aspect-ratio: 4/5) {
+  dialog.first-meeting { width: 94vw; height: min(83dvh, 148vw); }
+  .meeting-art { height: 104%; max-width: 114%; top: 12%; left: 68%; }
+  .meeting-moon { width: 84cqw; left: 24%; top: 6%; }
+  .meeting-inscription { left: 5%; top: 17%; gap: 2.2cqw; }
+  .meeting-name { font-size: min(12cqw, 62cqh / var(--letters)); }
+  .meeting-subtitle { font-size: 4cqw; }
+  .meeting-seal { font-size: 3.8cqw; margin-bottom: 16cqh; }
+  .meeting-print { top: 31%; font-size: 42cqw; }
+  .meeting-shade { background: linear-gradient(90deg,#0a242bc9,transparent 54%),linear-gradient(0deg,#092328ba,transparent 24%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .first-meeting[open], .first-meeting[open]::backdrop { animation: meet-fade .32s ease-out; }
+  .meeting-moon { animation: moonrise 1.5s ease-out both; }
+  .meeting-mist { animation: river-mist 9s ease-in-out alternate infinite; }
+  .meeting-scene:not(.is-lit) :is(.meeting-art,.meeting-inscription) { opacity: 0; }
+  .is-lit :is(.meeting-art,.meeting-print) { animation: meet-appear 1.2s .12s cubic-bezier(.18,.7,.26,1) both; }
+  .is-lit .meeting-name { animation: meet-script .85s .65s ease-out both; }
+  .is-lit .meeting-subtitle { animation: meet-script .8s 1s ease-out both; }
+  .is-lit .meeting-seal { animation: seal-fall .32s 1.45s ease-out both; }
+  .meeting-flowers i { animation: flower-down var(--fall) var(--delay) linear infinite; }
+  .meeting-flowers b { animation: flower-drift 2.3s ease-in-out infinite alternate; }
+  .meeting-hint { animation: meet-fade .5s 1.6s both; }
+}
+@keyframes meet-fade { from { opacity: 0; } }
+@keyframes moonrise { from { opacity: .08; translate: 0 8%; } }
+@keyframes river-mist { from { transform: translateX(-14%); } to { transform: translateX(15%); } }
+@keyframes meet-appear { from { opacity: 0; translate: 4% 0; clip-path: inset(0 0 100%); } to { opacity: 1; translate: 0 0; clip-path: inset(0); } }
+@keyframes meet-script { from { opacity: 0; clip-path: inset(0 0 100%); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes seal-fall { from { opacity: 0; scale: 1.85; } 75% { scale: .92; } to { opacity: 1; scale: 1; } }
+@keyframes flower-down { to { transform: translate(var(--drift), 146cqh); } }
+@keyframes flower-drift { from { transform: translateX(-20px) rotate(-25deg) rotateY(60deg); } to { transform: translateX(25px) rotate(215deg) rotateY(-30deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .meeting-scene[data-auto="true"] { animation: meet-away .36s calc(var(--meet-length, 4200ms) - .36s) ease-in forwards; }
+}
+@keyframes meet-away { to { opacity: .1; } }
+
+.first-meeting:not([data-style="petals"]) .meeting-flowers { display:none; }
+.first-meeting[data-style="still"],.first-meeting[data-style="still"]::backdrop,
+.first-meeting[data-style="still"] *, .first-meeting[data-style="fade"] .meeting-scene * { animation:none!important; }
+@media (prefers-reduced-motion:no-preference) {
+  .first-meeting[data-style="fade"] .is-lit :is(.meeting-art,.meeting-inscription,.meeting-print) { animation: meet-fade .5s ease-out!important; }
+}

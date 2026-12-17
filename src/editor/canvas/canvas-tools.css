@@ -1,0 +1,51 @@
+.story-map .map-controls { gap: 5px; }
+.story-map .map-tools { gap: 7px; }
+.app .map-tools .map-warning { color: #893d24; background:#f9e7d7; }
+.map-paper .story-edges .map-hit { pointer-events:stroke; vector-effect:non-scaling-stroke; stroke:transparent; stroke-width:16; cursor:pointer; }
+.map-paper .story-edges .map-hit:is(:hover,:focus-visible) { stroke:#c87737b0; stroke-width:9; outline:none; }
+.map-paper .story-edges .map-drag-line { stroke:#a5522e; stroke-width:3; stroke-dasharray:6 3; pointer-events:none; }
+.app .map-node .map-port { position:absolute; z-index:2; right:-12px; top:4px; padding:0; width:25px; height:25px; min-height:0; border-radius:50%; border:1px solid #a7c1b3; color:#21483b; background:#eff8ec; cursor:crosshair; font:600 15px/1.4 sans-serif; touch-action:none; }
+.app .map-node .map-port:hover,.app .map-node.port-target .map-port { background:#235746;color:white; }
+.app .map-event.port-target { box-shadow:0 0 0 4px #438b61; }
+.app .map-node .map-badge { position:absolute; top:-12px; left:7px; padding:3px 6px; background:#f6dfc3; border:1px solid #c68852; color:#7a3d17; font-size:11px; line-height:1.15; min-height:0; border-radius:5px; }
+.app .map-node .map-actions { padding:0 4px 0 9px; flex-wrap:nowrap; }
+.app .map-node .map-actions small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; min-width:0; }
+.app .map-actions button { flex:none; padding:3px 5px; }
+.app .map-actions button[aria-pressed="true"] { color:#fff; background:#375c4a; }
+.map-viewport.is-picking,.map-viewport.is-connecting,.map-viewport.is-picking .map-paper .map-edit { cursor:crosshair; }
+.map-node.is-selected { outline:3px solid #377690; outline-offset:3px; border-radius:7px; }
+.selection-box { position:absolute; z-index:6; border:1px solid #2f7390; background:#47869629; pointer-events:none; }
+.graph-inspector { flex:0 0 min(270px,38%); overflow:auto; border-right:1px solid #cdd7cb; background:#fffcf2; padding:16px; color:#254a3a; }
+.inspect-header { display:flex; align-items:center; justify-content:space-between; gap:7px; }
+.inspect-header strong { font:600 20px var(--kai); }
+.graph-inspector p,.inspect-row div { font:12px/1.8 "Microsoft YaHei", sans-serif; color:#617166; }
+.graph-inspector h3 { margin:18px 0 6px; overflow-wrap:anywhere; font:600 22px var(--kai); }
+.inspect-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; border-top:1px solid #dcded3; padding:11px 0; }
+.inspect-row div { color:#9e4927; grid-column:1; }
+.app .inspect-row button:first-child,.app button.trace-row { border:none; padding:5px 0; background:none; font-size:15px; color:#254d3a; white-space:normal; overflow-wrap:anywhere; text-align:left; }
+.app .inspect-row button:last-child { grid-column:2; grid-row:1/3; padding:5px; font-size:12px; }
+.app button.trace-row { display:block; width:100%; border-bottom:1px dashed #e0e2d8; }
+.app .inspect-row button:hover,.app button.trace-row:hover { color:#973d24; }
+.graph-inspector h4 { font-size:13px; margin:18px 0 5px; }
+.trace-before { color:#316490; }.trace-after { color:#9c552f; }
+.map-event.is-upstream { border-top-color:#387a9e; background:#edf6fa; }
+.map-event.is-downstream { border-top-color:#bb7045; background:#fff3df; }
+.map-event.is-upstream.is-downstream { border-top-color:#8a5380; background:#f9edf5; }
+.map-node.trace-muted,.edge-muted { opacity:.36; }
+.map-node.trace-muted:hover,.map-node.trace-muted:focus-within { opacity:1; }
+.map-mini { position:absolute; right:12px; bottom:12px; width:164px; height:92px; padding:5px; border:1px solid #bdcbbc; border-radius:6px; background:#fffef5ea; box-shadow:0 3px 12px #19372813; cursor:crosshair; z-index:3; }
+.map-mini rect { pointer-events:none; }
+.edge-dialog .danger { margin-right:auto; color:#973d24; }
+.branch-dialog :is(select,input) { max-width:100%; }
+@media(max-width:750px) {
+  .map-mini { width:97px; height:56px; bottom:7px;right:7px; }
+  .graph-inspector { position:absolute;inset:0; z-index:8; }
+  .app .map-tools button { padding:4px 6px; }
+  .app .map-controls { flex-wrap:wrap; gap:4px; }
+  .app .map-tools {gap:5px}
+  .app .map-tools .map-find { order:3;flex-basis:100%; }
+  .map-caption {padding:7px 10px;}
+}
+
+.app .branch-dialog .map-switch { flex-wrap:wrap; }
+.app .branch-dialog .map-switch button { flex:1 1 auto; padding:0 8px; }

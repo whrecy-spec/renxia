@@ -1,0 +1,12 @@
+.reader-gate { width:100%; min-height:100svh; background:linear-gradient(#183c3480,#132f2dba),url('../../assets/mountains.svg') center/cover; display:grid;place-items:center; padding:20px; }
+.reader-gate section { width:min(94vw,530px); text-align:center; background:var(--paper-noise) #fffbef; padding:32px clamp(20px,5vw,57px); border:5px double #bbac8f; box-shadow:0 18px 36px #13252170; }
+.reader-gate a {display:block;color:#456858;text-decoration:none;font:14px/1.5 "Microsoft YaHei",sans-serif}
+.reader-gate a:first-child {text-align:left;margin-bottom:20px}
+.reader-gate h1 {font:600 40px/1.2 var(--kai);letter-spacing:.14em;margin:20px auto}
+.reader-gate p {line-height:1.9;font-size:16px;margin:8px 0 22px}
+.reader-gate .reader-stamp {display:inline-grid;place-items:center;background:#9e432f;color:#fff5d9;border:3px double #f9ead1;transform:rotate(-4deg);width:42px;height:42px;font:23px/1 var(--kai)}
+.reader-gate label {display:inline-flex;align-items:center;padding:14px 42px;background:#315447;color:#fff4d8;font:16px/1.4 "Microsoft YaHei",sans-serif;position:relative;overflow:hidden;border-radius:4px;cursor:pointer}
+.reader-gate label input {position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.reader-gate label:focus-within {outline:2px solid #af693b;outline-offset:3px}
+.reader-gate small {display:block;color:#625e50;font:12px/1.6 "Microsoft YaHei",sans-serif;margin:17px 0 30px}
+.reader-gate .reader-alert {color:#973d26}
