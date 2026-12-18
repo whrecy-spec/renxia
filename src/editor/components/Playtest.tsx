@@ -48,10 +48,10 @@ export function Playtest({ pack }: Props) {
     setVersion((v) => v + 1)
   }
 
-  const choose = (choiceId: string) => {
+  const choose = (choiceId: string, moves?: string[]) => {
     const eng = engineRef.current
     if (!eng) return
-    introduce(eng.choose(choiceId)?.firstMet)
+    introduce(eng.choose(choiceId, moves)?.firstMet)
     setStep(eng.nextStep())
     setVersion((v) => v + 1)
   }

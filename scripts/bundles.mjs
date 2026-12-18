@@ -10,7 +10,10 @@ const runtime = 'virtual:player-bundle'
 // 不遍历静态目录，只把独立入口实际引用的资源收进内存。
 export async function makeBundle(entry, offline = false) {
   const result = await build({
-    root, configFile: false, envFile: false, publicDir: false, logLevel: 'error',
+    root, configFile: false, envFile: false, publicDir: false, logLevel: 'error', mode: 'production',
+    // The editor can request this nested production build while Vite itself runs in dev mode.
+    // Never pair the development jsxDEV transform with the production React runtime.
+    esbuild: { jsx: 'automatic', jsxDev: false },
     plugins: [react(), ...offlinePlugins(offline), ...(offline ? [platformPlugin()] : [])],
     define: { 'process.env.NODE_ENV': '"production"' },
     build: {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import App from '../../src/editor/App'
+import { LegacyEditor as App } from '../../src/editor/App'
 import { mechanicsPack } from '../fixtures/mechanics'
 import { EVENT_OPTION_LIMIT } from '../../src/editor/components/EventSelect'
 

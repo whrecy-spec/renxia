@@ -1,7 +1,7 @@
 import type { ContentPack, EngineStep, LogEntry } from '../../core'
 import { LifeEngine } from '../../core'
 
-export type Op = { t: 'choose'; id: string } | { t: 'continue' }
+export type Op = { t: 'choose'; id: string; moves?: string[] } | { t: 'continue' }
 export interface Progress {
   seed: number
   ops: Op[]
@@ -17,9 +17,10 @@ export function contentKey(pack: ContentPack): string {
   return `${pack.packId}:${pack.events.length}:${pack.attrs.length}:${pack.endings.length}`
 }
 
-/** 对完整内容取指纹；只比较条数无法发现作者修改了条件或效果。不是安全签名。 */
+/** 剧情变更使旧进度失配，但作者拖动卡片不能改变玩家进度。不是安全签名。 */
 export function contentHash(pack: ContentPack): string {
-  const text = JSON.stringify(pack)
+  const { editorCanvasV1: _positions, ...story } = pack
+  const text = JSON.stringify(story)
   let hash = 2166136261
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
   return `v2:${text.length}:${(hash >>> 0).toString(16)}`
@@ -31,7 +32,7 @@ export function readProgress(pack: ContentPack, storageKey = progressKey(pack)):
     if (!raw) return { progress: null }
     const p = JSON.parse(raw) as Progress
     if (!p || !Number.isFinite(p.seed) || !Array.isArray(p.ops) ||
-      !p.ops.every((op) => op && (op.t === 'continue' || (op.t === 'choose' && typeof op.id === 'string'))) ||
+      !p.ops.every((op) => op && (op.t === 'continue' || (op.t === 'choose' && typeof op.id === 'string' && (op.moves === undefined || (Array.isArray(op.moves) && op.moves.length <= 30 && op.moves.every(k => typeof k === 'string')))))) ||
       (p.originId !== undefined && typeof p.originId !== 'string') ||
       (p.talentIds !== undefined && (!Array.isArray(p.talentIds) || !p.talentIds.every((id) => typeof id === 'string')))) {
       return { progress: null, notice: '上次进度无法读取，原存档仍保留；可以开始新的一生。' }
@@ -63,7 +64,7 @@ export function replayProgress(pack: ContentPack, progress: Progress) {
   for (const op of progress.ops) {
     if (step.type !== 'event') throw new Error('存档中的事件与当前故事不一致')
     if (op.t === 'continue' && step.choices.length > 0) throw new Error('当前事件需要做出选择')
-    const entry = op.t === 'choose' ? engine.choose(op.id) : engine.advanceCurrent()
+    const entry = op.t === 'choose' ? engine.choose(op.id, op.moves) : engine.advanceCurrent()
     if (!entry) throw new Error('存档中的选择无法在当前故事执行')
     lastEntry = entry
     step = nextInteractive(engine)

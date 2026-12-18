@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { duel, type ChoiceDef, type ContentPack, type Fighter, type GameState } from '../core'
 import './battle.css'
+import { ActiveBattle } from './ActiveBattle'
 
 function Health({ fighter, hp }: { fighter: Fighter; hp: number }) {
   return <div>
@@ -14,7 +15,7 @@ function Health({ fighter, hp }: { fighter: Fighter; hp: number }) {
 interface Props {
   pack: ContentPack
   state: GameState
-  onChoose: (id: string) => void
+  onChoose: (id: string, moves?: string[]) => void
   children: (pick: (choice: ChoiceDef) => void) => ReactNode
 }
 
@@ -22,6 +23,7 @@ export function BattleChoices({ pack, state, onChoose, children }: Props) {
   const [choice, select] = useState<ChoiceDef>()
   const [count, show] = useState(0)
   if (!choice?.battle) return children(c => c.battle ? select(c) : onChoose(c.id))
+  if (choice.battle.interactive) return <ActiveBattle pack={pack} state={state} battle={choice.battle} finish={moves => onChoose(choice.id, moves)} />
   const { hero, rival, rounds, summary } = duel(pack, state, choice.battle)
   const current = rounds[count - 1]
   const done = count === rounds.length

@@ -1,4 +1,6 @@
-import { workshop } from '../../instance/settings'
+import { canvasLineKey } from './backup'
+import type { Places } from './layout'
+const noPositions: Places = {}
 import { useEffect, type ReactNode, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { inspectGraph } from './graph'
 import { EdgeDialog, MapInspector, type EdgeSelection } from './MapInspector'
@@ -18,6 +20,7 @@ type Props = {
   pack: ContentPack
   lineId?: string
   activeId: string | null
+  onLayout: (line: string, places: Places) => void
   onOpenEvent: (id: string) => void
   onTrial: (id: string) => void
   onChange: (patch: Partial<ContentPack>) => void
@@ -31,13 +34,14 @@ interface Connecting { source: string; pointer: number; start: Point; end: Point
 
 const types = { chain: '链式', chapter: '主线', random: '随机', flavor: '氛围' }
 const labels = { join: '汇合', return: '回环', ending: '结局', external: '线外事件', missing: '引用缺失' }
-export function StoryMap({ pack, lineId, onOpenEvent, onTrial, onChange, activeId, onAdd, manage, onManage, children }: Props) {
+export function StoryMap({ pack, lineId, onOpenEvent, onTrial, onChange, activeId, onAdd, manage, onManage, onLayout, children }: Props) {
   const [query, setQuery] = useState('')
   const [focus, setFocus] = useState('')
   const [branch, setBranch] = useState<Branch | null>(null)
   const [expanded, setExpanded] = useState(false)
   const tree = useMemo(() => buildStoryMap(pack, lineId), [pack, lineId])
-  const canvas = useStoryCanvas(tree.root, workshop.mapPrefix + JSON.stringify([pack.packId, lineId]))
+  const mapKey = canvasLineKey(lineId)
+  const canvas = useStoryCanvas(tree.root, pack.editorCanvasV1?.[mapKey] ?? noPositions, next => onLayout(mapKey, next))
   const { viewport, layout, view, folded, setFolded, scale, fit, point } = canvas
   const { zoom } = view
   const [adding, setAdding] = useState<Point | null>(null)
@@ -272,8 +276,8 @@ export function StoryMap({ pack, lineId, onOpenEvent, onTrial, onChange, activeI
       </div>
     </div>
     <div className="map-caption"><span>┄ 归属</span><span>━ 分支</span><span>━ 共同后续</span>
-      <small>{canvas.unsaved ? '布局未能保存，请检查浏览器存储' : connecting ? '松开到目标卡片，选择连接方式。' : canvas.picking ? '框住卡片中心或逐个点击，再拖动选中卡片。Esc 退出。' :
-        '拖动 ↗ 连线 · 点击实线修改去向 · Shift 框选 · 排版仅存本机'}</small></div>
+      <small>{connecting ? '松开到目标卡片，选择连接方式。' : canvas.picking ? '框住卡片中心或逐个点击，再拖动选中卡片。Esc 退出。' :
+        '拖动 ↗ 连线 · 点击实线修改去向 · Shift 框选 · 排版随作者备份'}</small></div>
     {edge && <EdgeDialog selection={edge} pack={pack} close={() => setEdge(null)} apply={updated => {
       if (updated !== edge.source) onChange({ events:pack.events.map(e => e === edge.source ? updated : e) })
       setEdge(null); setFocus(edge.source.id)

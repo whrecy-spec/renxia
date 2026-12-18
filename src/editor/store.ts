@@ -1,4 +1,6 @@
 import type { ContentPack } from '../core'
+import { draftFailure, draftSlot, migrateDraft, readDraft, writeDraft, type DraftRecord } from '../content/draftDb'
+import { checkedAuthorPack } from './canvas/backup'
 import { emptyPack } from '../content/empty'
 import { workshop } from '../instance/settings'
 import { template } from '../instance/template'
@@ -58,7 +60,7 @@ function isValidPrevious(raw: string) {
 }
 
 const blocked = '无法使用浏览器存储。请先导出备份，再换到允许本地存储的浏览器导入。'
-type SaveResult = { ok: true; raw: string } | { ok: false; message: string }
+export type SaveResult = { ok: true; raw: string } | { ok: false; message: string }
 
 /** 每个编辑器实例只写入自己读过的版本。读取失败时，不能把空白稿写回一个未知的工作区。 */
 export function projectWriter(initial: LoadResult) {
@@ -126,6 +128,88 @@ export function loadPrevBackup(): ContentPack | null {
 /** 确认放弃恢复，清除恢复数据 */
 export function clearRecovery(): void {
   try { localStorage.removeItem(RECOVERY_KEY) } catch { /* unchanged */ }
+}
+
+export interface ProjectSession {
+  initial: LoadResult
+  write: (pack: ContentPack, recovery?: boolean) => SaveResult | Promise<SaveResult>
+  previous: () => ContentPack | null
+}
+
+function decode(raw: string): ContentPack {
+  const value = JSON.parse(raw)
+  if (!validatePackShape(value)) throw new Error('项目数据结构不完整')
+  return value
+}
+function legacyWithCanvas(raw: string | null) {
+  if (raw === null) return null
+  // Preserve a corrupt original byte-for-byte for normal recovery.
+  try {
+    const pack = decode(raw)
+    const enriched = checkedAuthorPack(pack, true)
+    return Object.keys(enriched.editorCanvasV1 ?? {}).length ? JSON.stringify(enriched) : raw
+  } catch { return raw }
+}
+function resultFrom(raw: string | null): LoadResult {
+  if (raw === null) return { storageRaw: null, pack: initialPack() }
+  try {
+    const parsed = decode(raw)
+    const pack = checkedAuthorPack(template?.upgrade?.(parsed) ?? parsed)
+    return { storageRaw: raw, pack, hasSavedProject: JSON.stringify(pack) !== JSON.stringify(initialPack(pack.packId)) }
+  } catch (error) {
+    return { storageRaw: raw, recoveryRaw: raw, pack: emptyPack(newId('work')), loadError: String(error) }
+  }
+}
+
+/** Production editor. Preserve legacy keys without writing to them again. */
+export async function openProjectSession(): Promise<ProjectSession> {
+  const key = draftSlot(STORAGE_KEY)
+  try {
+    let entry = await readDraft(key)
+    if (!entry) {
+      const legacy: DraftRecord = { revision: 0, raw: legacyWithCanvas(localStorage.getItem(STORAGE_KEY)),
+        previous: legacyWithCanvas(localStorage.getItem(PREV_KEY)), recovery: localStorage.getItem(RECOVERY_KEY) }
+      entry = await migrateDraft(key, legacy)
+      const verified = await readDraft(key)
+      if (!verified || verified.revision < entry.revision ||
+        (verified.revision === entry.revision && (verified.raw !== entry.raw || verified.previous !== entry.previous || verified.recovery !== entry.recovery))) {
+        throw new Error('迁移读回核对失败')
+      }
+      entry = verified
+    }
+    let current = entry
+    let queue = Promise.resolve<SaveResult>({ ok: true, raw: '' })
+    return {
+      initial: resultFrom(entry.raw),
+      previous: () => {
+        try { return current.previous === null ? null : checkedAuthorPack(decode(current.previous)) } catch { return null }
+      },
+      write: (pack, recovering = false) => {
+        queue = queue.then(async (): Promise<SaveResult> => {
+          try {
+            const raw = JSON.stringify(pack)
+            current = await writeDraft(key, current.revision, raw, recovering)
+            return { ok: true, raw }
+          } catch (error) { return { ok: false, message: draftFailure(error) } }
+        })
+        return queue
+      },
+    }
+  } catch (error) {
+    let old: LoadResult
+    try {
+      old = resultFrom(legacyWithCanvas(localStorage.getItem(STORAGE_KEY)))
+    } catch { old = resultFrom(null) }
+    const warning = draftFailure(error) + (old.storageRaw != null ? '下方是可读取的旧版稿，未必是最新稿。' : '无法确认是否存在已保存的新版稿件。')
+    const initial = { ...old, storageRaw: undefined, loadError: warning }
+    return { initial, write: () => ({ ok: false, message: warning }), previous: loadPrevBackup }
+  }
+}
+
+/** Read-only entry for the author player; do not initialize or import anything here. */
+export async function readProjectForPlayer(): Promise<LoadResult> {
+  const entry = await readDraft(draftSlot(STORAGE_KEY))
+  return resultFrom(entry ? entry.raw : localStorage.getItem(STORAGE_KEY))
 }
 
 export function resetProject(): ContentPack {

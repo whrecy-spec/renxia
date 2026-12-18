@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ContentPack, EventDef, StorylineDef } from '../../core'
 import { newId } from '../store'
-import { membersOf } from '../canvas/layout'
+import { type Places, membersOf } from '../canvas/layout'
 import { StoryMap } from '../canvas/StoryMap'
 
 type Props = {
@@ -11,9 +11,11 @@ type Props = {
   onTrial: (id: string) => void
   onAdd: (story?: EventDef['story'], kind?: EventDef['kind']) => string
   activeId: string | null
+  layoutEpoch: number
+  onLayout: (line: string, places: Places) => void
 }
 
-export function StoryWorkbench({ pack, onChange, onOpenEvent, onTrial, onAdd, activeId }: Props) {
+export function StoryWorkbench({ pack, onChange, onOpenEvent, onTrial, onAdd, activeId, layoutEpoch, onLayout }: Props) {
   const [selected, setSelected] = useState(pack.storylines?.[0]?.id ?? 'unassigned')
   const [manage, setManage] = useState(false)
   const [search, setSearch] = useState('')
@@ -50,7 +52,7 @@ export function StoryWorkbench({ pack, onChange, onOpenEvent, onTrial, onAdd, ac
       </nav>
       <button onClick={create}>＋ 新建剧情线</button>
     </div>
-    <StoryMap key={JSON.stringify([pack.packId, line?.id])} lineId={line?.id} pack={pack} onChange={onChange}
+    <StoryMap key={JSON.stringify([pack.packId, line?.id, layoutEpoch])} onLayout={onLayout} lineId={line?.id} pack={pack} onChange={onChange}
       onOpenEvent={onOpenEvent} onTrial={onTrial} activeId={activeId} onAdd={onAdd}
       manage={manage} onManage={setManage}>
         {line ? <details open className="section story-settings">

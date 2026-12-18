@@ -10,6 +10,7 @@ import json
 import sys
 import tempfile
 from playwright.sync_api import sync_playwright
+from release_smoke import record, saved as saved_pack, wait_saved, KEY
 
 if not __debug__:
     raise RuntimeError("请不要在 -O 模式下运行验收")
@@ -56,7 +57,8 @@ with sync_playwright() as pw:
         print('ok:',name,flush=True)
     def state():
         page.keyboard.press('Control+s')
-        return page.evaluate("JSON.parse(localStorage.getItem('shanhai-editor-project-v1'))")
+        wait_saved(page)
+        return saved_pack(page)
     def click(name):
         button(name).click()
     def link(name):
@@ -94,7 +96,7 @@ with sync_playwright() as pw:
         page.set_viewport_size(dict(width=1440,height=960))
         link('自己创作')
         button('写第一幕').wait_for()
-        assert not state()['events']
+        assert record(page)['raw'] is None
         grab('editor')
         click('写第一幕')
         page.get_by_label('给作品取名').fill('航标测试')
@@ -167,6 +169,9 @@ with sync_playwright() as pw:
         assert snapCSV()==positions
         click('重做排版')
         assert snapCSV()==moved
+        moved_pack=state()
+        moved_layout=moved_pack['editorCanvasV1']
+        assert moved_layout
         click('自动排列')
         assert snapCSV()==positions and before==state()
         page.locator('.map-mini').click()
@@ -338,7 +343,7 @@ with sync_playwright() as pw:
         button('开始新生').wait_for()
         assert not button('背景音乐').count()
         play(page,'留下等风','潮声随夜色渐近。',False,False)
-        assert saved==page.evaluate("JSON.parse(localStorage.getItem('shanhai-editor-project-v1'))")
+        assert saved==saved_pack(page)
         link('首页')
         link('自己创作')
         button('导入内容包').wait_for()
@@ -347,24 +352,40 @@ with sync_playwright() as pw:
             with page.expect_file_chooser() as dialog:
                 click('导入内容包')
             dialog.value.set_files(as_file(data))
-            page.wait_for_function("id=>JSON.parse(localStorage.getItem('shanhai-editor-project-v1'))?.packId===id",arg=data['packId'])
+            page.locator('.work-title', has_text=data['title']).wait_for()
             assert state()==data
         upload_editor(legacy)
         revert()
         assert state()==saved
         upload_editor(legacy)
+        upload_editor(moved_pack)
+        click('剧情线')
+        assert state()['editorCanvasV1']==moved_layout
+        assert snapCSV()==moved
+        upload_editor(legacy)
         upload_editor(full)
         link('返回首页')
         page.get_by_text('暂未上线',exact=True).wait_for()
-        assert page.evaluate("JSON.parse(localStorage.getItem('shanhai-editor-project-v1:prev'))")==legacy
-        page.evaluate("localStorage.setItem('shanhai-editor-project-v1','synthetic-corrupted')")
+        assert json.loads(record(page)['previous'])==legacy
+        page.evaluate("""key => new Promise((resolve, reject) => {
+          const r = indexedDB.open('renxia-author-storage-v1', 1)
+          r.onerror = () => reject(r.error)
+          r.onsuccess = () => {
+            const db = r.result, tx = db.transaction('records','readwrite'), store = tx.objectStore('records')
+            const real = key + ':file:' + location.host + location.pathname
+            const item = store.get(real)
+            item.onsuccess = () => store.put({...item.result, raw:'synthetic-corrupted'}, real)
+            tx.oncomplete = () => { db.close(); resolve() }
+            tx.onabort = () => { db.close(); reject(tx.error) }
+          }
+        })""", KEY)
         link('自己创作')
         button('恢复上一版备份').wait_for()
         assert '自动保存已暂停' in page.locator('header.topbar').inner_text()
         grab('recovery')
         raw=export('下载原始数据','broken.txt')
         assert raw=='synthetic-corrupted'
-        assert page.evaluate("localStorage.getItem('shanhai-editor-project-v1')")==raw
+        assert record(page)['raw']==raw
         click('恢复上一版备份')
         button('恢复上一版备份').wait_for(state='detached')
         assert state()==legacy
@@ -406,7 +427,7 @@ with sync_playwright() as pw:
                 link('导入游玩')
                 labeled('选择作品文件').set_input_files(out/'public.json')
                 play(page,'升起灯火','船靠上了栈桥。')
-                assert page.evaluate("JSON.parse(localStorage.getItem('shanhai-editor-project-v1'))")==full
+                assert saved_pack(page)==full
                 print('ok: web home, editor, preview, share, public JSON and isolation',flush=True)
                 context.set_offline(True)
                 page.goto((out/'from-web.html').as_uri())

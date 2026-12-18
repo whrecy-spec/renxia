@@ -9,5 +9,5 @@ export const shell = {
   prepare: undefined as ((draft: LoadResult) => LoadResult) | undefined,
 }
 export const registerPwa = () => {}
-export const AppUpdate = (_props: { beforeReload: () => boolean }) => null
+export const AppUpdate = (_props: { beforeReload: () => boolean | Promise<boolean> }) => null
 export const InstallApp = () => null

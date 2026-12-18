@@ -15,6 +15,9 @@ import {
   pickJsonFile,
   resetProject,
   projectWriter,
+  openProjectSession,
+  type SaveResult,
+  type ProjectSession,
   validatePackShape,
 } from './store'
 import { EventTable } from './components/EventTable'
@@ -34,6 +37,10 @@ import { template } from '../instance/template'
 import { brand, workshop } from '../instance/settings'
 import { provider, cloudNote } from '../instance/service'
 import { useProjectSync } from './sync/useProjectSync'
+import { checkedAuthorPack, withoutCanvas } from './canvas/backup'
+import type { Places } from './canvas/layout'
+import type { SyncCheckpoint } from '../sync/protocol'
+import { openCheckpoint } from './sync/client'
 import '../style.css'
 import './editor-extra.css'
 import './workbench.css'
@@ -73,7 +80,46 @@ const START_SECTIONS: { key: StartSection; label: string }[] = [
 ]
 
 export default function App() {
-  const initial = useMemo(() => shell.prepare ? shell.prepare(loadProject()) : loadProject(), [])
+  const [ready, setReady] = useState<{ session: ProjectSession; checkpoint?: SyncCheckpoint | null; checkpointError?: string }>()
+  useEffect(() => {
+    let mounted = true
+    void openProjectSession().then(async session => {
+      let checkpoint: SyncCheckpoint | null = null
+      let checkpointError: string | undefined
+      if (!offline) {
+        try { checkpoint = await openCheckpoint() }
+        catch { checkpointError = '同步记录读取失败，未自动连接。请先保留备份，再检查本机存储。' }
+      }
+      if (mounted) setReady({ session, checkpoint, checkpointError })
+    })
+    return () => { mounted = false }
+  }, [])
+  return ready ? <Editor {...ready} /> : <p role="status">正在读取本机稿件…</p>
+}
+
+function settle<T, U>(value: T | Promise<T>, handle: (result: T) => U): U | Promise<U> {
+  return value instanceof Promise ? value.then(handle) : handle(value)
+}
+
+/** The synchronous old-store adapter is only used by pre-migration unit fixtures. */
+export function LegacyEditor() {
+  const [session] = useState<ProjectSession>(() => {
+    const initial = loadProject()
+    return { initial, write: projectWriter(initial), previous: loadPrevBackup }
+  })
+  return <Editor session={session} />
+}
+
+function keepLayout(story: ContentPack, from: ContentPack) {
+  return story.packId !== from.packId ? story : (from.editorCanvasV1
+    ? { ...story, editorCanvasV1: from.editorCanvasV1 } : withoutCanvas(story))
+}
+
+export function Editor({ session, checkpoint, checkpointError }: {
+  session: ProjectSession; checkpoint?: SyncCheckpoint | null; checkpointError?: string
+}) {
+  const initial = useMemo(() => shell.prepare ? shell.prepare(session.initial) : session.initial, [session])
+  const [layoutEpoch, setLayoutEpoch] = useState(0)
   const [pack, setPack] = useState<ContentPack>(initial.pack)
   const [recoveryRaw, setRecoveryRaw] = useState<string | null>(initial.recoveryRaw ?? null)
   const [loadError, setLoadError] = useState<string | null>(initial.loadError ?? null)
@@ -90,17 +136,30 @@ export default function App() {
   const [onlyIssues, setOnlyIssues] = useState(false)
   const [sortBy, setSortBy] = useState<SortBy>('default')
   const [savedAt, setSavedAt] = useState<Date | null>(null)
-  const [dirty, setDirty] = useState(false)
+  const [savedPack, setSavedPack] = useState(() => initial.snapshotRevision ? session.initial.pack : initial.pack)
   const [saveError, setSaveError] = useState('')
   const saveFailed = !!saveError
-  const [write] = useState(() => projectWriter(initial))
+  const dirty = savedPack !== pack
+  const committed = useRef(savedPack)
+  const completedWrite = useRef(0)
+  const requestedWrite = useRef(0)
   const persist = useCallback((next: ContentPack, recovery = false) => {
-    const result = write(next, recovery)
-    setSaveError(result.ok ? '' : result.message)
-    return result.ok
-  }, [write])
-  const [past, setPast] = useState<ContentPack[]>([])
-  const [future, setFuture] = useState<ContentPack[]>([])
+    if (!recovery && committed.current === next && requestedWrite.current === completedWrite.current) return true
+    const order = ++requestedWrite.current
+    return settle<SaveResult, boolean>(session.write(next, recovery), result => {
+      completedWrite.current = Math.max(completedWrite.current, order)
+      if (result.ok) {
+        committed.current = next
+        setSavedPack(next)
+        setSavedAt(new Date())
+      }
+      setSaveError(result.ok ? '' : result.message)
+      return result.ok
+    })
+  }, [session])
+  type History = { value: ContentPack; replaceLayout?: boolean }
+  const [past, setPast] = useState<History[]>([])
+  const [future, setFuture] = useState<History[]>([])
   const [showHelp, setShowHelp] = useState(false)
   const [pairCode] = useState(() => offline ? '' : new URLSearchParams(window.location.hash.slice(1)).get('pair') ?? '')
   useEffect(() => {
@@ -116,25 +175,42 @@ export default function App() {
   const flushProject = useCallback(() => {
     const latest = latestProject.current
     if (latest.recoveryRaw !== null) return true
-    const ok = persist(latest.pack)
-    if (ok) {
-      setDirty(false)
-      setSavedAt(new Date())
-    }
-    return ok
+    return persist(latest.pack)
   }, [persist])
   const openPlayer = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (recoveryRaw !== null || !flushProject()) event.preventDefault()
+    if (recoveryRaw !== null) { event.preventDefault(); return }
+    const result = flushProject()
+    if (result === true) return
+    event.preventDefault()
+    if (result === false) return
+    const href = event.currentTarget.href
+    const extraTab = event.currentTarget.target === '_blank' || event.ctrlKey || event.metaKey
+    const target = extraTab ? window.open('about:blank', '_blank') : null
+    if (target) target.opener = null
+    void result.then(ok => {
+      if (!ok) { target?.close(); return }
+      if (target) target.location.href = href
+      else window.location.href = href
+    })
   }
-  const receiveRemote = useCallback((next: ContentPack) => {
-    if (latestProject.current.recoveryRaw !== null || !persist(next)) return false
+  const receiveRemote = useCallback(async (remote: ContentPack) => {
     const before = latestProject.current.pack
-    setPast((p) => [...p.slice(-49), before]); setFuture([])
+    if (latestProject.current.recoveryRaw !== null || committed.current !== before) return false
+    const next = { ...withoutCanvas(remote), ...(before.packId === remote.packId && before.editorCanvasV1
+      ? { editorCanvasV1: before.editorCanvasV1 } : {}) }
+    if (!await persist(next)) return false
+    // Async storage must not replace input that arrived while the transaction ran.
+    if (latestProject.current.pack !== before) {
+      await persist(latestProject.current.pack)
+      return false
+    }
+    setPast((p) => [...p.slice(-49), { value: before, replaceLayout: before.packId !== next.packId }]); setFuture([])
     latestProject.current = { ...latestProject.current, pack: next }
-    setPack(next); setSavedAt(new Date()); setDirty(false)
+    setPack(next)
     return true
   }, [persist])
-  const sync = useProjectSync(pack, !!initial.hasSavedProject, saveFailed || recoveryRaw !== null || initial.storageRaw === undefined, receiveRemote)
+  const syncPack = useMemo(() => withoutCanvas(pack), [pack])
+  const sync = useProjectSync(syncPack, !!initial.hasSavedProject, saveFailed || dirty || recoveryRaw !== null || initial.storageRaw === undefined || !!checkpointError, receiveRemote, checkpoint, () => withoutCanvas(latestProject.current.pack))
   const useCloud = !!provider && (sync.view.session ? sync.view.session.mode === 'cloud' : shell.preferCloud)
   const openSync = () => { setSyncMode(useCloud ? 'cloud' : 'lan'); setShowSync(true) }
 
@@ -155,27 +231,45 @@ export default function App() {
 
   // ---- 撤销 / 重做（基于 immutable 快照，最多 50 步）----
   const commit = useCallback(
-    (next: ContentPack) => {
-      setPast((p) => [...p.slice(-49), pack])
+    (next: ContentPack, replaceLayout = false) => {
+      const before = latestProject.current.pack
+      setPast((p) => [...p.slice(-49), { value: before, replaceLayout }])
       setFuture([])
+      latestProject.current = { ...latestProject.current, pack: next }
       setPack(next)
     },
-    [pack],
+    [],
   )
+
+  const patchLayout = useCallback((key: string, places: Places) => {
+    const current = latestProject.current.pack
+    const maps = { ...current.editorCanvasV1 }
+    if (Object.keys(places).length) maps[key] = places
+    else delete maps[key]
+    const next = Object.keys(maps).length ? { ...current, editorCanvasV1: maps } : withoutCanvas(current)
+    latestProject.current = { ...latestProject.current, pack: next }
+    setPack(next)
+  }, [])
 
   const undo = useCallback(() => {
     if (past.length === 0) return
-    const prev = past[past.length - 1]
+    const { value, replaceLayout } = past[past.length - 1]
+    const prev = replaceLayout ? value : keepLayout(value, pack)
     setPast((p) => p.slice(0, -1))
-    setFuture((f) => [pack, ...f].slice(0, 50))
+    setFuture((f) => [{ value: pack, replaceLayout }, ...f].slice(0, 50))
+    latestProject.current = { ...latestProject.current, pack: prev }
+    if (replaceLayout) setLayoutEpoch(n => n + 1)
     setPack(prev)
   }, [past, pack])
 
   const redo = useCallback(() => {
     if (future.length === 0) return
-    const next = future[0]
+    const { value, replaceLayout } = future[0]
+    const next = replaceLayout ? value : keepLayout(value, pack)
     setFuture((f) => f.slice(1))
-    setPast((p) => [...p.slice(-49), pack])
+    setPast((p) => [...p.slice(-49), { value: pack, replaceLayout }])
+    latestProject.current = { ...latestProject.current, pack: next }
+    if (replaceLayout) setLayoutEpoch(n => n + 1)
     setPack(next)
   }, [future, pack])
 
@@ -197,24 +291,22 @@ export default function App() {
 
   // 自动保存：恢复模式下暂停，避免覆盖原数据
   useEffect(() => {
-    if (recoveryRaw !== null) return
-    setDirty(true)
+    if (recoveryRaw !== null || committed.current === pack || initial.storageRaw === undefined) return
     const t = setTimeout(() => {
-      // 远端稿已同步落盘、React 尚未清理旧定时器时，旧稿不能再次写回。
       if (latestProject.current.pack !== pack || latestProject.current.recoveryRaw !== null) return
-      if (persist(pack)) { setSavedAt(new Date()); setDirty(false) }
-    }, 500)
+      void persist(pack)
+    }, 300)
     return () => clearTimeout(t)
-  }, [pack, recoveryRaw, persist])
+  }, [pack, recoveryRaw, persist, initial.storageRaw])
 
-  // 切后台、刷新或关页时同步落盘，避免丢失最后 500ms 的输入。
+  // 退到后台时尽力保存；浏览器不能保证关页时异步事务完成。
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (!flushProject() || (latestProject.current.recoveryRaw !== null && latestProject.current.pack !== initial.pack)) {
+      if (flushProject() !== true || (latestProject.current.recoveryRaw !== null && latestProject.current.pack !== initial.pack)) {
         event.preventDefault(); event.returnValue = ''
       }
     }
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flushProject() }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') void flushProject() }
     const onSaveKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault()
@@ -456,7 +548,8 @@ export default function App() {
         return
       }
       if (!confirm(`导入会覆盖当前项目，继续？（可以用 Ctrl+Z 撤销，但建议先导出备份）${sync.view.session ? '\n当前已开启跨设备同步，导入内容也会同步到另一端。' : ''}`)) return
-      commit(data)
+      commit(checkedAuthorPack(data), true)
+      setLayoutEpoch(n => n + 1)
       setEditingId(null)
       setTab('events')
     } catch (e) {
@@ -467,25 +560,27 @@ export default function App() {
   const reset = (withTemplate = false) => {
     const action = withTemplate && template ? '重置为' + template.label : '新建空白作品'
     if (!confirm(action + '？可以撤销，建议先导出一份备份。' + (sync.view.session ? '\n新作品也会同步到另一端。' : ''))) return
-    commit(withTemplate ? resetProject() : emptyPack(newId('work')))
+    commit(withTemplate ? resetProject() : emptyPack(newId('work')), true)
+    setLayoutEpoch(n => n + 1)
     setEditingId(null)
     setTab('events')
   }
 
   // ---- 读取失败恢复 ----
-  const restorePrev = () => {
-    const prev = loadPrevBackup()
+  const restorePrev = async () => {
+    const prev = session.previous()
     if (!prev) {
       alert('没有找到上一版备份')
       return
     }
-    if (!persist(prev, true)) return
-    commit(prev)
+    if (!await persist(prev, true)) return
+    commit(prev, true)
+    setLayoutEpoch(n => n + 1)
     setRecoveryRaw(null)
     setLoadError(null)
-    clearRecovery()
+    if (checkpoint === undefined) clearRecovery()
   }
-  const retryRecovery = () => {
+  const retryRecovery = async () => {
     if (recoveryRaw === null) return
     try {
       const parsed = JSON.parse(recoveryRaw)
@@ -493,21 +588,23 @@ export default function App() {
         alert('原始数据仍不符合内容包结构，建议下载后手动修复，或恢复上一版备份')
         return
       }
-      if (!persist(parsed, true)) return
-      commit(parsed)
+      const restored = checkedAuthorPack(parsed)
+      if (!await persist(restored, true)) return
+      commit(restored, true)
+      setLayoutEpoch(n => n + 1)
       setRecoveryRaw(null)
       setLoadError(null)
-      clearRecovery()
+      if (checkpoint === undefined) clearRecovery()
     } catch {
       alert('原始数据仍无法解析')
     }
   }
-  const acceptRecovery = () => {
+  const acceptRecovery = async () => {
     if (!confirm('确定放弃恢复并保留当前工作区？建议先下载原始数据。')) return
-    if (!persist(pack, true)) return
+    if (!await persist(pack, true)) return
     setRecoveryRaw(null)
     setLoadError(null)
-    clearRecovery()
+    if (checkpoint === undefined) clearRecovery()
   }
 
   return (
@@ -535,7 +632,7 @@ export default function App() {
                 ? '保存中…'
                 : savedAt
                   ? `已自动保存 ${savedAt.toLocaleTimeString()}`
-                  : '未保存'}
+                  : initial.storageRaw != null ? '已存本机' : '未保存'}
         </span>
         <span className="small" style={{ opacity: 0.9 }}>
           {sum.error} 错误 / {sum.warn} 警告
@@ -544,7 +641,7 @@ export default function App() {
         <button onClick={() => downloadJson(`${pack.packId || 'content'}.json`, pack)}>导出备份</button>
         <ShareButton pack={pack} errors={sum.error} />
         <button onClick={() => reset()}>{template ? '新建空白作品' : '新建作品'}</button>
-        {!offline && <button className={`sync-open is-${sync.view.status}`} onClick={openSync} title={sync.view.message}>{useCloud ? '云端同步' : '手机同步'}{sync.view.status === 'synced' ? ' · 已同步' : sync.view.status === 'conflict' ? ' · 待处理' : sync.view.status === 'pending' || sync.view.status === 'offline' ? ' · 待同步' : ''}</button>}
+        {!offline && <button className={`sync-open is-${sync.view.status}`} onClick={openSync} title={sync.view.message}>{useCloud ? '云端同步' : '手机同步'}{sync.view.status === 'synced' ? ' · 已同步' : sync.view.status === 'conflict' ? ' · 待处理' : sync.view.status === 'pending' || sync.view.status === 'offline' || sync.view.status === 'error' ? ' · 待同步' : ''}</button>}
         {template && <button onClick={() => reset(true)}>重置</button>}
         <button onClick={() => setShowHelp(true)}>? 帮助</button>
         {!hosted && <a className={shell.home ? 'preview-link' : undefined} href={shell.preview} onClick={openPlayer} target="_blank" rel="noreferrer">
@@ -559,6 +656,7 @@ export default function App() {
           '文件版 · 当前独立保存，未连接云端。' + (initial.snapshotRevision ? '初始稿来自云端第 ' + initial.snapshotRevision + ' 版。' : '')}
         <a href={shell.desktop}>原电脑书案</a>
       </div>}
+      {checkpointError && <p role="alert">{checkpointError}</p>}
       <AppUpdate beforeReload={() => latestProject.current.recoveryRaw === null && flushProject()} />
       {sync.view.status === 'conflict' && <div className="sync-conflict-banner" role="alert">两端稿件不同，自动同步已暂停，两份稿件都保留。<button onClick={openSync}>比较并选择</button></div>}
 
@@ -706,7 +804,7 @@ export default function App() {
               点任意一行，右侧打开编辑面板（点「关闭」收起）；第一列勾选用于批量操作（不会改变启用状态）。
             </div>
             </div>
-            {storyVisited && <div style={{ display: tab === 'stories' ? undefined : 'none' }}><StoryWorkbench pack={pack} onChange={patchPack} onOpenEvent={openEventEditor} onTrial={openTrial} onAdd={(story, kind) => addEvent(kind, story)} activeId={editingId} /></div>}
+            {storyVisited && <div style={{ display: tab === 'stories' ? undefined : 'none' }}><StoryWorkbench pack={pack} layoutEpoch={layoutEpoch} onLayout={patchLayout} onChange={patchPack} onOpenEvent={openEventEditor} onTrial={openTrial} onAdd={(story, kind) => addEvent(kind, story)} activeId={editingId} /></div>}
           </main>
           {editing && (
             <aside className="detail">

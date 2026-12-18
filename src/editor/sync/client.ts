@@ -1,3 +1,4 @@
+import { draftSlot, migrateStoredValue, saveStoredValue } from '../../content/draftDb'
 import { workshop } from '../../instance/settings'
 import { provider } from '../../instance/service'
 import type { ContentPack } from '../../core/types'
@@ -28,8 +29,19 @@ export async function syncRequest<T>(route: string, method = 'GET', data?: unkno
 }
 
 export function loadCheckpoint(): SyncCheckpoint | null {
+  try { return checkCheckpoint(JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null')) }
+  catch { return null }
+}
+
+export function openCheckpoint(): Promise<SyncCheckpoint | null> {
+  return migrateStoredValue<SyncCheckpoint | null>(draftSlot(SYNC_KEY), loadCheckpoint).then(checkCheckpoint)
+}
+export function storeCheckpoint(value: SyncCheckpoint | null): Promise<void> {
+  return saveStoredValue(draftSlot(SYNC_KEY), value)
+}
+
+function checkCheckpoint(value: SyncCheckpoint | null): SyncCheckpoint | null {
   try {
-    const value = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null') as SyncCheckpoint
     if (!value || typeof value.session?.token !== 'string' || !value.session.serviceId || !value.session.deviceId) return null
     // 关闭或更换实例后不向新服务发送旧稿；不删除未匹配的旧检查点。
     if (value.session.mode !== undefined) {
@@ -62,15 +74,16 @@ export class SyncController {
   private checkpoint: SyncCheckpoint | null
   private busy = false
   private generation = 0
+  private connecting: void | Promise<void> = undefined
   private listeners = new Set<(view: SyncView) => void>()
   view: SyncView
   constructor(private options: {
     getLocal: () => ContentPack
-    applyRemote: (pack: ContentPack) => boolean
+    applyRemote: (pack: ContentPack) => boolean | Promise<boolean>
     hasDraft: () => boolean
     paused: () => boolean
     canReceive?: () => boolean
-    save: (checkpoint: SyncCheckpoint | null) => void
+    save: (checkpoint: SyncCheckpoint | null) => void | Promise<void>
     initial?: SyncCheckpoint | null
     transport?: SyncTransport
   }) {
@@ -82,30 +95,51 @@ export class SyncController {
     this.view = { ...this.view, status, message, session: this.checkpoint?.session ?? null, remote }
     this.listeners.forEach((fn) => fn(this.view))
   }
-  private persist(base: SyncDocument) {
-    this.checkpoint = { ...this.checkpoint!, base }
-    this.options.save(this.checkpoint)
+  private synced(base: SyncDocument, message: string) {
+    if (this.options.paused() || !samePack(this.options.getLocal(), base.pack)) this.emit('pending', '本机有新修改尚未同步。')
+    else this.emit('synced', message)
+  }
+  private async persist(base: SyncDocument, generation: number) {
+    const candidate = { ...this.checkpoint!, base }
+    await this.options.save(candidate)
+    if (generation !== this.generation) return false
+    this.checkpoint = candidate
     this.view = { ...this.view, lastSynced: new Date().toISOString() }
+    return true
   }
   connect(session: SyncSession) {
     this.generation++
     const checkpoint = { session, base: null }
-    this.options.save(checkpoint)
     this.checkpoint = checkpoint
     this.emit('pending', session.mode === 'cloud' ? '已登录，正在核对本机与云端稿件…' : '已配对，正在核对两端稿件…')
+    return this.rememberConnection(checkpoint)
   }
   disconnect() {
     this.generation++
-    this.options.save(null); this.checkpoint = null
+    this.checkpoint = null
     this.emit('off', '本机已暂停同步，已有稿件仍然保留。')
+    return this.rememberConnection(null)
+  }
+  private rememberConnection(value: SyncCheckpoint | null) {
+    const generation = this.generation
+    const save = this.options.save(value)
+    this.connecting = save instanceof Promise ? save.catch(() => {
+      if (generation === this.generation) {
+        this.checkpoint = null
+        this.emit('error', '无法保存同步设置，未继续同步。请导出作品并检查浏览器存储。')
+      }
+      return
+    }) : undefined
+    return this.connecting
   }
   changed() {
     if (!this.checkpoint || this.view.status === 'conflict') return
     if (!samePack(this.options.getLocal(), this.checkpoint.base?.pack ?? null)) this.emit('pending', `本机有新修改，等待同步到${this.checkpoint.session.mode === 'cloud' ? '云端' : '电脑'}…`)
   }
   async tick() {
+    if (this.connecting) await this.connecting
     if (!this.checkpoint || this.busy || this.view.status === 'conflict') return
-    if (this.options.paused()) { this.emit('error', '当前处于稿件恢复模式，请先恢复原稿再同步。'); return }
+    if (this.options.paused()) { this.emit('error', '本机保存尚未完成或处于稿件恢复模式。确认本机已保存后再同步。'); return }
     this.busy = true
     const generation = this.generation, session = this.checkpoint.session
     const target = session.mode === 'cloud' ? '云端' : '电脑'
@@ -114,7 +148,7 @@ export class SyncController {
     try {
       this.emit('checking', '正在核对两端稿件…')
       const remote = await net.read(session)
-      if (stale()) return
+      if (stale() || this.options.paused()) return
       if (!validDocument(remote)) throw new SyncError(500, `${target}返回的稿件不完整，已保留本机稿。`)
       const local = this.options.getLocal(), base = this.checkpoint!.base
       if (base && (remote.revision < base.revision || (remote.revision === base.revision && !samePack(remote.pack, base.pack)))) {
@@ -129,24 +163,25 @@ export class SyncController {
         }
       }
       if (samePack(local, remote.pack)) {
-        this.persist(remote); this.emit('synced', `两端已同步 · 第 ${remote.revision} 版`); return
+        if (!await this.persist(remote, generation)) return
+        this.synced(remote, `两端已同步 · 第 ${remote.revision} 版`); return
       }
       const clean = base ? samePack(local, base.pack) : !this.options.hasDraft()
       if (remote.pack && clean) {
         if (this.options.canReceive?.() === false) {
           this.emit('pending', '另一台设备有更新；结束当前输入后会接收，正在输入的内容保持原样。'); return
         }
-        if (!this.options.applyRemote(remote.pack)) throw new SyncError(500, '本机保存空间不足，未替换稿件。请先导出备份。')
-        this.persist(remote); this.emit('synced', `已收到${remote.deviceName || '另一台设备'}的修改 · 第 ${remote.revision} 版`); return
+        if (!await this.options.applyRemote(remote.pack)) throw new SyncError(500, '本机保存空间不足，未替换稿件。请先导出备份。')
+        if (stale() || !await this.persist(remote, generation)) return
+        this.synced(remote, `已收到${remote.deviceName || '另一台设备'}的修改 · 第 ${remote.revision} 版`); return
       }
       if (base && remote.revision !== base.revision || (!base && remote.pack)) {
         this.emit('conflict', base ? '两端都修改了稿件，已暂停同步，请比较后选择。' : `本机稿与${target}同步稿不同，请先选择要继续使用的版本。`, remote); return
       }
       const written = await net.write(session, local, remote.revision)
       if (stale()) return
-      this.persist(written)
-      if (samePack(this.options.getLocal(), written.pack)) this.emit('synced', `修改已同步到${target} · 第 ${written.revision} 版`)
-      else this.emit('pending', '刚才的修改已同步，还有新输入等待同步…')
+      if (!await this.persist(written, generation)) return
+      this.synced(written, `修改已同步到${target} · 第 ${written.revision} 版`)
     } catch (error) {
       if (!stale()) this.failure(error)
     } finally { this.busy = false }
@@ -169,16 +204,17 @@ export class SyncController {
       if (use === 'local') {
         const written = await net.write(session, local, remote.revision)
         if (generation !== this.generation) return
-        this.persist(written)
-        this.emit(samePack(this.options.getLocal(), written.pack) ? 'synced' : 'pending', '已保留两份备份，并将本机稿设为同步稿。')
+        if (!await this.persist(written, generation)) return
+        this.synced(written, '已保留两份备份，并将本机稿设为同步稿。')
       } else {
         // 再次核对，避免用户比较期间同步稿又变了。
         const latest = await net.read(session)
         if (generation !== this.generation) return
         if (latest.revision !== remote.revision) { this.emit('conflict', '同步稿又有更新，请按最新内容比较。', latest); return }
         if (!samePack(local, this.options.getLocal())) { this.emit('conflict', '比较期间又有新输入，请重新选择。', latest); return }
-        if (!latest.pack || !this.options.applyRemote(latest.pack)) throw new SyncError(500, '未能保存到本机，原稿仍保留。')
-        this.persist(latest); this.emit('synced', '已备份本机稿，并接收最新同步稿。')
+        if (!latest.pack || !await this.options.applyRemote(latest.pack)) throw new SyncError(500, '未能保存到本机，原稿仍保留。')
+        if (generation !== this.generation || !await this.persist(latest, generation)) return
+        this.synced(latest, '已备份本机稿，并接收最新同步稿。')
       }
     } catch (error) {
       // 处理冲突失败时维持暂停，绝不在下一次轮询中自动上传。

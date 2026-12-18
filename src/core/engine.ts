@@ -1,3 +1,4 @@
+import { withEventBattle } from './battleChoices'
 import { decayKey } from './battle'
 import type {
   AttrChange,
@@ -15,6 +16,7 @@ import { renderText } from './text'
 import { drawOrigins, drawTalents, openingConfig } from './setup'
 import { randomEntry } from './eventRoutes'
 import { duel } from './battle'
+import { settleEncounter } from './activeBattle'
 import { meetCharacter, knownCharacters } from './characters'
 
 export interface LifeOptions {
@@ -93,7 +95,7 @@ export class LifeEngine {
     const ev = this.pack.events.find((e) => e.id === eventId)
     if (!ev || !this.canEnterQueued(ev)) return null
     this.current = ev
-    this.currentChoices = (ev.choices ?? []).filter((c) => evalCondition(c.requires, this.state, this.rng))
+    this.currentChoices = withEventBattle(ev, (ev.choices ?? []).filter((c) => evalCondition(c.requires, this.state, this.rng)))
     return { type: 'event', event: ev, choices: this.currentChoices }
   }
 
@@ -219,11 +221,11 @@ export class LifeEngine {
     this.fillQueue()
   }
 
-  private resolve(ev: EventDef, choice: ChoiceDef | undefined): LogEntry {
+  private resolve(ev: EventDef, choice: ChoiceDef | undefined, active?: ReturnType<typeof settleEncounter>): LogEntry {
     const previousCount = this.state.metCharacters?.length ?? 0
     for (const id of ev.characters ?? []) meetCharacter(this.state, id)
     const battle = choice?.battle
-    const result = battle && duel(this.pack, this.state, battle)
+    const result = active ?? (battle && duel(this.pack, this.state, battle))
     const common = choice ? choice.effects : ev.effects
     const effects = battle && result
       ? [...(common ?? []), ...(result.won ? battle.win : battle.lose)]
@@ -232,9 +234,10 @@ export class LifeEngine {
     const changes: AttrChange[] = res.changes
     this.state.eventCounts[ev.id] = (this.state.eventCounts[ev.id] ?? 0) + 1
     this.state.lastFiredAge[ev.id] = this.state.age
-    if (choice) {
+    const authoredChoice = choice && ev.choices?.find(c => c.id === choice.id)
+    if (authoredChoice) {
       // 记录「选过哪个选项」，供结局/成就条件用（choiceDone）
-      const key = `${ev.id}:${choice.id}`
+      const key = `${ev.id}:${authoredChoice.id}`
       this.state.choiceCounts[key] = (this.state.choiceCounts[key] ?? 0) + 1
     }
     this.yearEventCount += 1
@@ -242,8 +245,8 @@ export class LifeEngine {
       age: this.state.age,
       eventId: ev.id,
       eventTitle: ev.title,
-      choiceId: choice?.id,
-      choiceText: choice?.text,
+      choiceId: authoredChoice?.id,
+      choiceText: authoredChoice?.text,
       text: renderText(ev.text, this.state, this.pack),
       changes,
     }
@@ -289,19 +292,21 @@ export class LifeEngine {
   }
 
   /** 玩家为当前事件做选择 */
-  choose(choiceId: string): LogEntry | null {
+  choose(choiceId: string, battleActions?: readonly string[]): LogEntry | null {
     if (!this.current) return null
     const choice = this.currentChoices.find((c) => c.id === choiceId)
     if (!choice) return null
     const ev = this.current
+    if (battleActions && !choice.battle?.interactive) return null
+    const result = choice.battle?.interactive ? settleEncounter(this.pack, this.state, choice.battle, battleActions) : undefined
     this.current = null
     this.currentChoices = []
-    return this.resolve(ev, choice)
+    return this.resolve(ev, choice, result)
   }
 
   /** 无选项事件（或选项条件都不满足）结算当前事件，由「继续」按钮调用 */
   advanceCurrent(): LogEntry | null {
-    if (!this.current) return null
+    if (!this.current || this.current.battle && this.currentChoices.length) return null
     const ev = this.current
     this.current = null
     this.currentChoices = []
@@ -335,9 +340,9 @@ export class LifeEngine {
         this.queue = []
         return { type: 'year', age: this.state.age }
       }
-      const available = (ev.choices ?? []).filter((c) =>
+      const available = withEventBattle(ev, (ev.choices ?? []).filter((c) =>
         evalCondition(c.requires, this.state, this.rng),
-      )
+      ))
       // 所有事件都先交给界面展示；无选项（或选项都不可用）时由 UI 调 advanceCurrent 结算。
       // 之前这里会静默 resolve，导致无选项事件的正文永远看不到。
       this.current = ev

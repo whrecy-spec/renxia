@@ -297,6 +297,11 @@ export function EventForm({ pack, event, issues, onChange, onDelete, onDuplicate
 
       </details>}
       <h3 className="draft-step"><small>03</small>选项与效果</h3>
+      <details className="reference-panel" key={'battle-'+event.id}>
+        <summary>事件默认战斗 · {event.battle ? event.battle.name || '已配置' : '未配置'}</summary>
+        <p className="small muted">玩家选定分支后触发；没有可选项时直接应战。若选项另配战斗，则只打该选项的战斗，不会连打两次。若想让玩家能避战，仅在应战选项上添加战斗，不要设置事件默认战斗。</p>
+        <BattleEditor key={event.id} scope="event" pack={pack} battle={event.battle} onChange={battle => onChange({ battle })} />
+      </details>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <span className="small muted">{event.choices?.length ?? 0} 个选项</span>
         <button onClick={addChoice}>+ 添加选项</button>
@@ -328,7 +333,7 @@ export function EventForm({ pack, event, issues, onChange, onDelete, onDuplicate
             <label>{choice.battle ? '通用效果（无论胜负）' : '此选项的效果与后续'}</label>
             <EffectEditor value={choice.effects} onChange={(effects) => updateChoice(i, { effects })} pack={pack} />
           </div>
-          <BattleEditor pack={pack} battle={choice.battle} onChange={battle => updateChoice(i, { battle })} />
+          <BattleEditor key={event.id+":"+choice.id} pack={pack} battle={choice.battle} onChange={battle => updateChoice(i, { battle })} />
         </div>
       ))}
 
@@ -392,7 +397,7 @@ function EventPreview({ pack, event }: { pack: ContentPack; event: EventDef }) {
     <div className="workspace-eyebrow">纸 上 江 湖 · 阅读预览</div>
     <h3>{event.title}</h3>
     <p>{renderText(event.text, { ...state, age: event.minAge ?? pack.startAge }, pack)}</p>
-    {event.choices?.map((choice, index) => <div className="preview-choice" key={choice.id}>{String(index + 1).padStart(2, '0')}　{choice.text || '尚未填写选项文字'}{choice.battle && ' · 交手'}</div>)}
+    {event.choices?.map((choice, index) => <div className="preview-choice" key={choice.id}>{String(index + 1).padStart(2, '0')}　{choice.text || '尚未填写选项文字'}{(choice.battle || event.battle) && ' · 交手'}</div>)}
     <div className="small muted">使用示例开局数值展示变量；选项完整列出，不执行条件或效果。实际流程请到「试跑」。</div>
   </section>
 }

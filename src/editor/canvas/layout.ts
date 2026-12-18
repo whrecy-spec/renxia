@@ -155,6 +155,9 @@ export function layoutStoryMap(root: MapNode, folded: Set<string>, places: Place
 export function connectBranch(source: EventDef, target: string, slot?: BranchSlot): EventDef {
   if (!slot) return { ...source, children: [...(source.children ?? []), target] }
   const effect: Effect = { op: 'triggerEvent', eventId: target }
+  if (!slot.choiceId && slot.result && source.battle) return { ...source,
+    battle: { ...source.battle, [slot.result]: [...source.battle[slot.result],effect] } }
+
   return { ...source, choices: source.choices?.map(c => {
     if (c.id !== slot.choiceId) return c
     if (!slot.result) return { ...c, effects: [...c.effects, effect] }

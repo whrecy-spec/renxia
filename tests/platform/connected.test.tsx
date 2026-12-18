@@ -2,7 +2,7 @@
 import { afterEach, it, expect, vi } from 'vitest'
 import { cleanup, screen, render, fireEvent, waitFor } from '@testing-library/react'
 import { provider } from '../../src/instance/service'
-import Editor from '../../src/editor/App'
+import { LegacyEditor as Editor } from '../../src/editor/App'
 import { loadCheckpoint, SYNC_KEY } from '../../src/editor/sync/client'
 import { mechanicsPack } from '../fixtures/mechanics'
 import { workshop } from '../../src/instance/settings'

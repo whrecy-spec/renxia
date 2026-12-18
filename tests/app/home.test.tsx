@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Home } from '../../src/app/Home'
-import Player from '../../src/app/Player'
+import { LegacyPlayer as Player } from '../../src/app/Player'
 import { projectKey } from '../../src/content/preview'
 import { mechanicsPack } from '../fixtures/mechanics'
 

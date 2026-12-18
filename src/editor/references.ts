@@ -24,7 +24,7 @@ export function findEventReferences(pack: ContentPack, ids: string[]): EventRefe
   for (const event of pack.events) {
     if (targets.has(event.id)) continue
     if (event.children?.some((id) => targets.has(id)) || condition(event.requires) || condition(event.ending?.when) ||
-      effects(event.effects) || event.choices?.some((c) => condition(c.requires) || effects(choiceEffects(c)))) {
+      effects(event.effects) || effects(event.battle?.win) || effects(event.battle?.lose) || event.choices?.some((c) => condition(c.requires) || effects(choiceEffects(c)))) {
       refs.push({ kind: '事件', id: event.id, name: event.title, eventId: event.id })
     }
   }

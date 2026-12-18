@@ -13,6 +13,13 @@ export function eventRefs(event: EventDef) {
   collectConditionRefs(event.ending?.when, refs)
   collectEffectRefs(event.effects, refs)
   for (const c of event.choices ?? []) { collectConditionRefs(c.requires, refs); collectEffectRefs(choiceEffects(c), refs); c.battle?.martialArts.forEach(id => refs.martialArts?.add(id)) }
+  if (event.battle) {
+    collectEffectRefs(event.battle.win, refs); collectEffectRefs(event.battle.lose, refs)
+    event.battle.martialArts.forEach(id => refs.martialArts?.add(id))
+  }
+  for (const battle of [event.battle, ...(event.choices ?? []).map(c => c.battle)]) {
+    if (battle?.characterId) refs.relations.add(battle.characterId)
+  }
   for (const id of event.characters ?? []) refs.relations.add(id)
   for (const match of event.text.matchAll(/\{npc:([^{}]+)\}/g)) refs.relations.add(match[1])
   return refs

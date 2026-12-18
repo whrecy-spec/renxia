@@ -1,6 +1,6 @@
 import type { Effect, EventDef } from './types'
 
-export type BranchSlot = { choiceId: string; result?: 'win' | 'lose' }
+export type BranchSlot = { choiceId?: string; result?: 'win' | 'lose' }
 export interface StoryRoute {
   label: string
   target: string
@@ -24,6 +24,13 @@ export function eventRoutes(event: EventDef, showEmptyChoices = false): StoryRou
         routes.push({ label, target: ending ? effect.endingId : effect.eventId, shared: false, ending, path: [...path, i] })
       }
     })
+  }
+  if (event.battle) {
+    for (const outcome of ['win','lose'] as const) {
+      const before=routes.length, label='事件交手 · '+(outcome==='win'?'战胜':'战败')
+      visit(event.battle[outcome], label, ['battle', outcome])
+      if(showEmptyChoices && routes.length===before) routes.push({label,target:'',shared:false,ending:false,slot:{result:outcome}})
+    }
   }
   visit(event.effects, event.choices?.length ? '没有可选项时' : '继续', ['effects'])
   for (const [i, choice] of (event.choices ?? []).entries()) {

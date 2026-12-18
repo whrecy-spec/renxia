@@ -2,18 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { cardWidth, layoutStoryMap, type MapNode, type Places, type Point } from './layout'
 
 const clamp = (z: number) => Math.max(.02, Math.min(2, z))
-function load(key: string): Places {
-  try {
-    const obj = JSON.parse(localStorage.getItem(key) ?? '{}')
-    return Object.fromEntries(Object.keys(obj).filter(k => Number.isFinite(obj[k]?.x) && Number.isFinite(obj[k]?.y))
-      .map(k => [k, { x: obj[k].x, y: obj[k].y }]))
-  } catch { return {} }
-}
-
-export function useStoryCanvas(root: MapNode, storage: string) {
+export function useStoryCanvas(root: MapNode, places: Places, setPlaces: (places: Places) => void) {
   const viewport = useRef<HTMLDivElement>(null)
-  const [places, setPlaces] = useState(() => load(storage))
-  const [unsaved, setUnsaved] = useState(false)
   const [folded, setFolded] = useState(new Set<string>())
   const [view, setView] = useState({ x: 0, y: 0, zoom: .9 })
   const [moving, setMoving] = useState<{ key: string; delta: Point; keys: Set<string> } | null>(null)
@@ -28,11 +18,6 @@ export function useStoryCanvas(root: MapNode, storage: string) {
   function save(next: Places, record = true) {
     if (record) setHistory(old => ({ past: [...old.past.slice(-19), places], future: [] }))
     setPlaces(next)
-    try {
-      if (Object.keys(next).length) localStorage.setItem(storage, JSON.stringify(next))
-      else localStorage.removeItem(storage)
-      setUnsaved(false)
-    } catch { setUnsaved(true) }
   }
   function undoLayout() {
     if (!history.past.length) return
@@ -162,7 +147,7 @@ export function useStoryCanvas(root: MapNode, storage: string) {
     drag.current = null
     setMoving(null); setBox(null)
   }
-  return { viewport, view, layout, folded, setFolded, scale, locate, place, world, moving, unsaved,
+  return { viewport, view, layout, folded, setFolded, scale, locate, place, world, moving,
     point: (n:MapNode) => moving?.keys.has(n.key) ? { x: n.x + moving.delta.x, y: n.y + moving.delta.y } : n,
     picking, setPicking, selection, clearSelection, box, center,
     undoLayout, redoLayout, canUndoLayout: !!history.past.length, canRedoLayout: !!history.future.length,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import App from '../../src/editor/App'
+import { LegacyEditor as App } from '../../src/editor/App'
 
 afterEach(() => {
   cleanup()

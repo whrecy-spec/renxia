@@ -50,10 +50,10 @@ export function DirectedPlaytest({ pack, request, onOpenEvent }: { pack: Content
     if (!opened) { resetRun(); setNotice('这次没有进入事件。请查看未满足条件；若含概率，可换一个试演种子再试。'); return }
     engine.current = next; setStep(opened); setEntries([]); setNotice('试演已开始。你做出的选择会真实结算到这份临时人生。')
   }
-  const settle = (id?: string) => {
+  const settle = (id?: string, moves?: string[]) => {
     const eng = engine.current
     if (!eng) return
-    const entry = id ? eng.choose(id) : eng.advanceCurrent()
+    const entry = id ? eng.choose(id, moves) : eng.advanceCurrent()
     if (!entry) return
     introduce(entry.firstMet)
     setEntries([...eng.state.log]); setStep(eng.finished ? { type: 'end', result: eng.result() } : null)
@@ -125,7 +125,7 @@ export function DirectedPlaytest({ pack, request, onOpenEvent }: { pack: Content
           <MartialArtsStatus pack={pack} state={live} />
           <div className="row small muted"><span>临时人生 · {live.age} 岁</span>{pack.attrs.map((a) => <span key={a.id}>{a.name} {live.attrs[a.id]}</span>)}</div>
           {step?.type === 'event' && <><h2>{step.event.title}</h2><div className="trial-prose">{renderText(step.event.text, live, pack)}</div>
-            <BattleChoices key={step.event.id + '-' + live.log.length} pack={pack} state={live} onChoose={settle}>{pick => (step.event.choices ?? []).map((c) => {
+            <BattleChoices key={step.event.id + '-' + live.log.length} pack={pack} state={live} onChoose={settle}>{pick => [...step.choices, ...(step.event.choices ?? []).filter(c => !step.choices.some(x => c.id === x.id))].map((c) => {
               const available = step.choices.some((x) => x.id === c.id)
               return <div key={c.id}><button className="choice-btn" disabled={!available} onClick={() => pick(c)}>{c.text}{c.battle && ' · 交手'}{!available ? '（本次不可选）' : ''}</button>{!available && <ul className="check-tree"><CheckTree check={inspectCondition(c.requires, live, pack)} /></ul>}</div>
             })}</BattleChoices>

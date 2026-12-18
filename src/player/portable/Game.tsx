@@ -385,12 +385,12 @@ export function Game({ pack, fromShare = false, navigation, host = {} }: {
     else start(s)
   }
 
-  const handleChoose = (id: string) => {
+  const handleChoose = (id: string, moves?: string[]) => {
     const eng = engineRef.current
     if (!eng) return
-    const entry = eng.choose(id)
+    const entry = eng.choose(id, moves)
     if (!entry) return
-    setOps((prev) => [...prev, { t: 'choose', id }])
+    setOps((prev) => [...prev, { t: 'choose', id, ...(moves ? { moves } : {}) }])
     introduce(entry.firstMet)
     setLastResolve(entry)
     // 结算结果并入下一屏顶部（不再单独停一屏），每件事只点 1 次

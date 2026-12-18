@@ -142,7 +142,7 @@ export function lint(pack: ContentPack): LintIssue[] {
       push('error', 'event_age', `事件「${ev.title}」年龄范围无效：${ev.minAge} > ${ev.maxAge}`, ev.id, 'meta')
     if (ev.enabled !== false && ev.kind === 'random' && (ev.weight ?? 0) <= 0)
       push('warn', 'event_weight', `事件「${ev.title}」权重为 0，不会被随机抽到（适合只能被别的故事引出的链式事件；想让它随机出现请调高权重）`, ev.id, 'meta')
-    if (ev.enabled !== false && (ev.choices?.length ?? 0) === 0 && (ev.effects?.length ?? 0) === 0 && (ev.children?.length ?? 0) === 0 && !ev.ending)
+    if (ev.enabled !== false && (ev.choices?.length ?? 0) === 0 && (ev.effects?.length ?? 0) === 0 && (ev.children?.length ?? 0) === 0 && !ev.ending && !ev.battle)
       push('warn', 'event_empty', `事件「${ev.title}」既无选项也无效果，玩家点了不会有任何变化`, ev.id, 'meta')
 
     // 选项 id 重复
@@ -158,7 +158,7 @@ export function lint(pack: ContentPack): LintIssue[] {
     const refs = { attrs: new Set<string>(), tags: new Set<string>(), events: new Set<string>(), flags: new Set<string>(), endings: new Set<string>(), choices: new Set<string>(), achievements: new Set<string>(), origins: new Set<string>(), talents: new Set<string>(), items: new Set<string>(), relations: new Set<string>() }
     collectConditionRefs(ev.requires, refs)
     for (const c of ev.choices ?? []) collectConditionRefs(c.requires, refs)
-    collectEffectRefs(ev.effects, refs)
+    collectEffectRefs(ev.effects, refs); collectEffectRefs(ev.battle?.win,refs); collectEffectRefs(ev.battle?.lose,refs)
     for (const c of ev.choices ?? []) collectEffectRefs(choiceEffects(c), refs)
     for (const a of refs.attrs)
       if (!attrIds.has(a)) push('error', 'event_attr', `事件「${ev.title}」引用了不存在的属性：${a}`, ev.id)
@@ -216,7 +216,7 @@ export function lint(pack: ContentPack): LintIssue[] {
     if (ev.enabled !== false && ev.kind === 'random' && ev.once && (ev.weight ?? 0) <= 0 && !referencedAsChild.has(ev.id)) {
       const triggered = pack.events.some((x) => {
         const all = [
-          ...(x.effects ?? []),
+          ...(x.effects ?? []), ...(x.battle?.win ?? []), ...(x.battle?.lose ?? []),
           ...(x.choices ?? []).flatMap((c) => choiceEffects(c)),
         ]
         return JSON.stringify(all).includes(ev.id)
@@ -227,12 +227,12 @@ export function lint(pack: ContentPack): LintIssue[] {
   }
 
   // 属性未被使用（info）
-  const usedAttrs = new Set<string>()
+  const usedAttrs = new Set<string>((pack.martialArts ?? []).flatMap(a => (a.moves ?? []).filter(m=>m.scale!==0).map(m=>m.attr)))
   for (const ev of pack.events) {
     const refs = { attrs: new Set<string>(), tags: new Set<string>(), events: new Set<string>(), flags: new Set<string>(), endings: new Set<string>(), choices: new Set<string>(), achievements: new Set<string>(), origins: new Set<string>(), talents: new Set<string>(), items: new Set<string>(), relations: new Set<string>() }
     collectConditionRefs(ev.requires, refs)
     for (const c of ev.choices ?? []) collectConditionRefs(c.requires, refs)
-    collectEffectRefs(ev.effects, refs)
+    collectEffectRefs(ev.effects, refs); collectEffectRefs(ev.battle?.win,refs); collectEffectRefs(ev.battle?.lose,refs)
     for (const c of ev.choices ?? []) collectEffectRefs(choiceEffects(c), refs)
     for (const a of refs.attrs) usedAttrs.add(a)
   }
@@ -254,7 +254,7 @@ export function lint(pack: ContentPack): LintIssue[] {
     collectConditionRefs(ev.requires, refs)
     for (const c of ev.choices ?? []) collectConditionRefs(c.requires, refs)
     for (const f of refs.flags) usedFlags.add(f)
-    collectSetFlags(ev.effects, setFlags)
+    collectSetFlags(ev.effects, setFlags); collectSetFlags(ev.battle?.win,setFlags); collectSetFlags(ev.battle?.lose,setFlags)
     for (const c of ev.choices ?? []) collectSetFlags(choiceEffects(c), setFlags)
   }
   for (const end of pack.endings) {
@@ -354,6 +354,13 @@ export function lint(pack: ContentPack): LintIssue[] {
   for (const art of pack.martialArts ?? []) {
     if (!art.id.trim() || martialArtIds.has(art.id)) push('error', 'martial_art_dup', `武学编号为空或重复：${art.id}`)
     martialArtIds.add(art.id)
+    const moveIds=new Set<string>()
+    for(const m of art.moves ?? []) {
+      if (!m.id.trim() || moveIds.has(m.id)) push('error','move_duplicate',`武学「${art.name}」中招式编号重复或为空`)
+      moveIds.add(m.id)
+      if(!m.name.trim()) push('warn','move_name',`武学「${art.name}」有未命名招式`)
+      if(m.scale && !attrIds.has(m.attr)) push('warn','move_attr',`招式「${m.name}」的加成属性不存在`)
+    }
     if (!art.name.trim()) push('warn', 'martial_art_name', `武学「${art.id}」尚未填写名称`)
   }
   const freshRefs = (): RefSet => ({ attrs: new Set(), tags: new Set(), flags: new Set(), events: new Set(), endings: new Set(), choices: new Set(), achievements: new Set(), origins: new Set(), talents: new Set(), items: new Set(), relations: new Set(), memories: new Set(), martialArts: new Set() })
@@ -375,8 +382,14 @@ export function lint(pack: ContentPack): LintIssue[] {
     }
     for (const id of ev.characters ?? []) if (!characterIds.has(id)) push('error', 'character_ref', `事件「${ev.title}」出场人物不存在：${id}`, ev.id)
     const refs = freshRefs()
-    collectConditionRefs(ev.requires, refs); collectConditionRefs(ev.ending?.when, refs); collectEffectRefs(ev.effects, refs); gains(ev.effects)
+    collectConditionRefs(ev.requires, refs); collectConditionRefs(ev.ending?.when, refs); collectEffectRefs(ev.effects, refs); collectEffectRefs(ev.battle?.win,refs); collectEffectRefs(ev.battle?.lose,refs); gains(ev.effects)
     for (const c of ev.choices ?? []) { collectConditionRefs(c.requires, refs); collectEffectRefs(choiceEffects(c), refs); gains(choiceEffects(c)); c.battle?.martialArts.forEach(id => refs.martialArts?.add(id)) }
+    for (const b of [ev.battle,...(ev.choices??[]).map(c=>c.battle)]) {
+      if(!b) continue
+      if(b.characterId && !characterIds.has(b.characterId)) push('warn','battle_portrait_ref',`「${ev.title}」敌人的人物引用已失效，将使用专属或默认立绘`, ev.id)
+      for (const id of b.martialArts) refs.martialArts?.add(id)
+    }
+    gains(ev.battle?.win); gains(ev.battle?.lose)
     checkDefinitionRefs(`事件「${ev.title}」`, refs, ev.id)
   }
   for (const end of [...pack.endings, ...(pack.achievements ?? [])]) {

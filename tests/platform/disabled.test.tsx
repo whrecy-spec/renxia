@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, it, expect, vi } from 'vitest'
 import { cleanup, screen, render, fireEvent } from '@testing-library/react'
-import Editor from '../../src/editor/App'
+import { LegacyEditor as Editor } from '../../src/editor/App'
 import { cloudIdentity, cloudSignIn, cloudSession } from '../../src/editor/cloud/client'
 import { loadCheckpoint, SYNC_KEY } from '../../src/editor/sync/client'
 

@@ -35,7 +35,7 @@ export function CloudSyncPanel({ pack, view, controller, onClose, onLan }: { pac
     const next = cloudSession(user, name)
     await cloudTransport.read(next)
     // 同账号重新登录保留离线修改的比较基准，不能退回首次连接流程。
-    if (view.session?.mode !== 'cloud' || view.session.ownerUid !== user.uid || view.session.serviceId !== next.serviceId) controller.connect(next)
+    if (view.session?.mode !== 'cloud' || view.session.ownerUid !== user.uid || view.session.serviceId !== next.serviceId) await controller.connect(next)
     setBackups(null)
     await controller.tick()
   }
@@ -62,7 +62,7 @@ export function CloudSyncPanel({ pack, view, controller, onClose, onLan }: { pac
       </form> : <section className="cloud-account">
         <div className="row"><span className="cloud-account-dot" /><b>{identity.username}</b><span className="small muted">私人创作账号</span></div>
         {!connected && <><p>当前作品《{pack.title}》将与云端核对。遇到不同稿件时，会先让你比较。</p><label className="field">这台设备的名称<input value={name} maxLength={32} onChange={(e) => setName(e.target.value)} /></label><button className="primary" disabled={busy} onClick={() => void task(() => connect(identity))}>用此账号开启云端同步</button></>}
-        <div className="row sync-actions">{connected && <><button disabled={busy} onClick={() => void task(() => controller.tick())}>立即同步</button><button disabled={busy} onClick={() => void task(async () => { controller.disconnect() })}>暂停本机同步</button></>}<button disabled={busy} onClick={() => void task(async () => { if (session) controller.disconnect(); await cloudSignOut(); setIdentity(null); setPassword(''); setBackups(null) })}>退出创作账号</button></div>
+        <div className="row sync-actions">{connected && <><button disabled={busy} onClick={() => void task(() => controller.tick())}>立即同步</button><button disabled={busy} onClick={() => void task(async () => { await controller.disconnect() })}>暂停本机同步</button></>}<button disabled={busy} onClick={() => void task(async () => { if (session) await controller.disconnect(); await cloudSignOut(); setIdentity(null); setPassword(''); setBackups(null) })}>退出创作账号</button></div>
       </section>}
       {connected && view.status === 'conflict' && view.remote && <SyncConflict pack={pack} remote={view.remote} busy={busy} resolve={(use) => void task(() => controller.resolve(use))} />}
       {connected && <details className="sync-history"><summary onClick={() => { if (!backups) void task(listBackups) }}>云端历史备份 · 最近 100 份</summary><button disabled={busy} onClick={() => void task(listBackups)}>刷新备份列表</button>{backups?.length === 0 && <p className="small muted">后续更新前会自动保留旧版本。</p>}<div className="sync-backups">{backups?.map((b) => <div key={b.id}><span><b>{b.title}</b><small>{new Date(b.savedAt).toLocaleString()} · {b.reason}</small></span><button disabled={busy} onClick={() => void task(async () => downloadJson(`${b.title}-云端备份.json`, await cloudTransport.backup(session!, b.id)))}>下载</button></div>)}</div></details>}

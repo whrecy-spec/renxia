@@ -4,8 +4,10 @@
 import argparse
 import base64
 import io
+import shutil
 import json
 import random
+import re
 import struct
 import tempfile
 import wave
@@ -19,6 +21,32 @@ ROOT = Path(__file__).resolve().parents[2]
 KEY = 'shanhai-editor-project-v1'
 SENTINEL = 'SYNTHETIC-AUTHOR-ONLY'
 SCENES = 800
+
+
+DB_READ = """key => new Promise((resolve, reject) => {
+  const request = indexedDB.open('renxia-author-storage-v1', 1)
+  request.onerror = () => reject(request.error)
+  request.onsuccess = () => {
+    const db = request.result, tx = db.transaction('records')
+    const actual = location.protocol === 'file:' ? key + ':file:' + location.host + location.pathname : key
+    const read = tx.objectStore('records').get(actual)
+    tx.oncomplete = () => { db.close(); resolve(read.result ?? null) }
+    tx.onabort = () => { db.close(); reject(tx.error) }
+  }
+})"""
+
+
+def record(page, key=KEY):
+    return page.evaluate(DB_READ, key)
+
+
+def saved(page, key=KEY):
+    return json.loads(record(page, key)['raw'])
+
+
+def wait_saved(page):
+    page.locator('.save-status', has_text=re.compile('已自动保存|已存本机')).wait_for()
+
 
 
 def data_url(mime, raw):
@@ -71,10 +99,12 @@ def run(pw, browser_name, home, out):
             '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-default-browser-check'])
     errors, blocked = [], []
 
-    def fresh(width=1440, height=960):
+    def fresh(width=1440, height=960, init_script=None):
         context = browser.new_context(viewport=dict(width=width, height=height), offline=True, accept_downloads=True,
                                       service_workers='block', locale='zh-CN', reduced_motion='reduce', has_touch=width < 600)
-        context.set_default_timeout(20000)
+        context.set_default_timeout(16000)
+        if init_script:
+            context.add_init_script(init_script)
 
         def allow(route):
             if route.request.url.startswith(('file:', 'data:', 'blob:')):
@@ -117,13 +147,15 @@ def run(pw, browser_name, home, out):
 
     try:
         sample, over = pack(5), pack(53)
+        over['editorCanvasV1'] = {'null': {'event:e0': {'x': 456, 'y': 120}}}
         for name, obj in [('sample', sample), ('over', over)]:
             path = out / (name + '.json')
             path.write_text(json.dumps(obj, ensure_ascii=False), encoding='utf-8')
             print(name, 'bytes:', path.stat().st_size, flush=True)
         page = editor()
         load(page, out / 'sample.json', sample['title'])
-        assert page.evaluate('k => JSON.parse(localStorage.getItem(k))', KEY) == sample
+        wait_saved(page)
+        assert saved(page) == sample
         page.reload()
         page.locator('.work-title', has_text=sample['title']).wait_for(state='attached')
         click(page, '剧情线')
@@ -138,28 +170,98 @@ def run(pw, browser_name, home, out):
         print('ok: 800 connected events, graph, reload, backup and both player files', flush=True)
         page.context.close()
 
-        page = editor()
-        page.keyboard.press('Control+s')
-        load(page, out / 'backup.json', sample['title'])
-        assert page.evaluate('k => JSON.parse(localStorage.getItem(k))', KEY) == sample
-        before = page.evaluate('k => [localStorage.getItem(k), localStorage.getItem(k+":prev")]', KEY)
-        assert all(before)
+        # Bring an existing workbook and its previous snapshot into a new browser.
+        page = fresh()
+        previous = {**sample, 'title': '旧版上一稿'}
+        old_point = {'event:e0': {'x': 456, 'y': 120}}
+        page.evaluate("""([key, old, prev, point]) => {
+           localStorage.setItem(key, JSON.stringify(old));
+           localStorage.setItem(key+':prev', JSON.stringify(prev));
+           localStorage.setItem('shanhai-map-v1:'+JSON.stringify([old.packId, null]), JSON.stringify(point));
+        }""", [KEY, sample, previous, old_point])
+        page.get_by_role('link', name='自己创作').click()
+        page.locator('.work-title', has_text=sample['title']).wait_for()
+        baseline = record(page)
+        assert json.loads(baseline['previous']) == {**previous, 'editorCanvasV1': {'null': old_point}}
+        assert json.loads(baseline['raw'])['editorCanvasV1'] == {'null': old_point}
+        original = page.evaluate('k => localStorage.getItem(k)', KEY)
+        assert json.loads(original) == sample
         load(page, out / 'over.json', over['title'])
-        page.get_by_role('alert').filter(has_text='空间不足').wait_for()
-        assert before == page.evaluate('k => [localStorage.getItem(k), localStorage.getItem(k+":prev")]', KEY)
-        large = export(page, out / 'rescue.json', '另存当前备份')
-        assert json.loads(large) == over
+        wait_saved(page)
+        assert saved(page) == over and page.evaluate('k => localStorage.getItem(k)', KEY) == original
+        assert json.loads(record(page)['previous'])['packId'] == sample['packId']
+        page.reload()
+        page.locator('.work-title', has_text=over['title']).wait_for()
+        big_backup = export(page, out / 'big-backup.json', '导出备份')
+        assert json.loads(big_backup) == over
         assert SENTINEL not in export(page, out / 'oversize.html', '导出玩家版')
+        assert 'editorCanvasV1' not in json.loads(export(page, out / 'oversize-player.json', '导出玩家版'))
+
+        # A stale tab cannot write over a more recent revision.
+        stale = page.context.new_page()
+        stale.on('dialog', lambda d: d.accept())
+        stale.goto(home.as_uri() + '#editor')
+        stale.locator('.work-title', has_text=over['title']).wait_for()
         load(page, out / 'backup.json', sample['title'])
-        page.get_by_role('alert').filter(has_text='空间不足').wait_for(state='detached')
-        assert page.evaluate('k => JSON.parse(localStorage.getItem(k))', KEY) == sample
-        page.context.close()
-        page = editor()
-        load(page, out / 'rescue.json', over['title'])
+        wait_saved(page)
+        load(stale, out / 'backup.json', sample['title'])
+        stale.get_by_role('alert').filter(has_text='别处更改').wait_for()
+        assert saved(page) == sample
+        assert json.loads(export(stale, out / 'stale-rescue.json', '另存当前备份')) == sample
+        stale.close()
+        print('ok: stale second tab blocked and still exportable', flush=True)
+        load(page, out / 'over.json', over['title'])
+        wait_saved(page)
+
+        # Confirm a simulated quota failure aborts the transaction atomically.
+        before = record(page)
+        page.evaluate("""() => {
+          const before = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function (...args) {
+            if (args[0] && 'revision' in args[0]) throw new DOMException('synthetic full', 'QuotaExceededError');
+            return before.apply(this, args);
+          };
+        }""")
+        load(page, out / 'backup.json', sample['title'])
         page.get_by_role('alert').filter(has_text='空间不足').wait_for()
+        assert record(page) == before
+        assert json.loads(export(page, out / 'rescue.json', '另存当前备份')) == sample
+        page.context.close()
+        print('ok: 7.69 MB media and interrupted transactional save', flush=True)
+        moved = out / 'relocated.html'
+        shutil.copyfile(home, moved)
+        page = fresh()
+        page.goto(moved.as_uri())
+        page.get_by_role('link', name='自己创作').click()
+        load(page, out / 'big-backup.json', over['title'])
+        wait_saved(page)
         assert json.loads(export(page, out / 'roundtrip.json', '导出备份')) == over
         page.context.close()
-        print('ok: native quota exceeded, both stored versions intact; oversized JSON read back in a fresh context', flush=True)
+        failed_migration = fresh(init_script="""(() => {
+          const original = IDBObjectStore.prototype.put;
+          IDBObjectStore.prototype.put = function(v, k) {
+            if (v?.revision === 0) throw new DOMException('synthetic migration failure', 'QuotaExceededError');
+            return original.call(this, v, k);
+          };
+        })()""")
+        failed_migration.evaluate('([k, p]) => localStorage.setItem(k, JSON.stringify(p))', [KEY, sample])
+        failed_migration.get_by_role('link', name='自己创作').click()
+        failed_migration.get_by_role('alert').filter(has_text='未必是最新稿').wait_for()
+        assert record(failed_migration) is None
+        assert json.loads(failed_migration.evaluate('k => localStorage.getItem(k)', KEY)) == sample
+        assert json.loads(export(failed_migration, out / 'migration-recovery.json', '导出备份')) == sample
+        failed_migration.context.close()
+
+        disabled = fresh(init_script="""(() => {
+          Object.defineProperty(window, 'indexedDB', {get() { throw new DOMException('blocked', 'SecurityError'); }});
+        })()""")
+        disabled.get_by_role('link', name='自己创作').click()
+        disabled.get_by_role('alert').filter(has_text='无法使用新的本地存稿空间').wait_for()
+        load(disabled, out / 'backup.json', sample['title'])
+        assert json.loads(export(disabled, out / 'disabled.json', '导出备份')) == sample
+        assert not disabled.locator('.save-status', has_text='已自动保存').count()
+        disabled.context.close()
+        print('ok: legacy migration, large media reload, tab conflict, failed transaction, storage denied, and moved-file JSON recovery', flush=True)
 
         for width, height, filename in [(390, 844, 'story.html'), (360, 800, 'oversize.html')]:
             page = fresh(width, height)

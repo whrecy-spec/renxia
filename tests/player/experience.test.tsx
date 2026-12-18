@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 import { mechanicsPack } from '../fixtures/mechanics'
 import { contentHash, contentKey, progressKey, type Progress } from '../../src/player/portable/progress'
 

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { mechanicsPack } from '../fixtures/mechanics'
 import { loadProject, projectWriter, saveProject } from '../../src/editor/store'
 import { findEventReferences } from '../../src/editor/references'
-import App from '../../src/editor/App'
+import { LegacyEditor as App } from '../../src/editor/App'
 
 const KEY = 'shanhai-editor-project-v1'
 beforeEach(() => localStorage.clear())

@@ -1,11 +1,19 @@
 // @vitest-environment jsdom
+import expectedBattleWoman from '../../src/player/combatArt/female.webp'
+import expectedBattleArena from '../../src/player/combatArt/arena.webp'
+import * as media from '../../src/editor/media'
+import { useState } from 'react'
+import { MartialArtsEditor } from '../../src/editor/components/MartialArtsEditor'
+import { BattleEditor } from '../../src/editor/components/BattleEditor'
+import type { BattleDef } from '../../src/core'
+import { validatePackShape } from '../../src/content/validation'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { LifeEngine, lint, type ContentPack } from '../../src/core'
 import { inspectEvent } from '../../src/core/inspect'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 import { nextInteractive } from '../../src/player/portable/progress'
-import App from '../../src/editor/App'
+import { LegacyEditor as App } from '../../src/editor/App'
 import { DirectedPlaytest } from '../../src/editor/components/DirectedPlaytest'
 import { loadProject, saveProject } from '../../src/editor/store'
 
@@ -139,4 +147,74 @@ it('播放器显示已学武学和结算反馈，读档能恢复，失去后随�
   fireEvent.click(screen.getByRole('button', { name: /封存所学/ }))
   expect(status().getByText('尚未掌握')).toBeTruthy()
   expect(screen.getByText(`失去武学「${art.name}」`)).toBeTruthy()
+})
+
+it('创作者为一门武学编入两招，各自保留冷却、属性加成、状态与特效', () => {
+  let last: ContentPack = structuredClone(pack)
+  function Form() {
+    const [draft, setDraft] = useState(last)
+    return <MartialArtsEditor pack={draft} onChange={patch=>{last={...draft,...patch};setDraft(last)}} onOpenEvent={()=>{}}/>
+  }
+  render(<Form />)
+  const change=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}})
+  change('武学类别','internal')
+  fireEvent.click(screen.getByText('+ 添加招式'))
+  change('招式名称','回照'); change('冷却回合','3'); change('效果幅度（%）','65'); change('持续回合','2')
+  fireEvent.click(screen.getByText('+ 添加招式'))
+  change('招式名称','破云');change('基础伤害','17');change('属性倍率','0.8');change('冷却回合','1')
+  change('招式效果','weaken');change('触发条件','hit');change('演出预设','impact')
+  fireEvent.click(screen.getByText('试看演出'))
+  expect(document.querySelector('.rx-cfx-impact')).not.toBeNull()
+  const [a,b]=last.martialArts![0].moves!
+  expect(last.martialArts![0].kind).toBe('internal')
+  expect(a).toMatchObject({name:'回照',cd:3,status:{kind:'guard',value:65,duration:2,trigger:'cast'}})
+  expect(b).toMatchObject({name:'破云',id:expect.not.stringMatching(a.id),base:17,attr:'wugong',scale:.8,cd:1,vfx:'impact',status:{kind:'weaken',trigger:'hit'}})
+  expect(validatePackShape(last)).toBe(true)
+})
+
+it('敌人可以直接引用人物图：专属优先，缺图回退，换性别不改引用，旧战斗升级保留分支', async () => {
+  const pic='data:image/png;base64,AAAA', unique='data:image/webp;base64,BBBB', scene='data:image/png;base64,CCCC'
+  const npc={id:'npc',name:'试剑人',bio:'',subtitle:'',memories:[],portrait:pic}
+  const sample:ContentPack={...structuredClone(pack),characters:[npc]}
+  let last:BattleDef={name:'对手',attrs:{},martialArts:[],win:[{op:'triggerEvent',eventId:'walk'}],lose:[],characterId:'npc',portrait:unique,background:scene}
+  function Form(){
+    const [b,set]=useState(last)
+    return <BattleEditor pack={sample} battle={b} onChange={next=>{if(next){last=next;set(next)}}}/>
+  }
+  render(<Form/>)
+  fireEvent.click(screen.getByText('升级为招式战斗'))
+  const img=(cl:string)=>document.querySelector(cl)?.getAttribute('src')
+  expect(img('.battle-stage-back')).toBe(scene)
+  expect(img('.battle-stage-actor')).toBe(unique)
+  fireEvent.click(screen.getByText('移除专属立绘'));expect(img('.battle-stage-actor')).toBe(pic)
+  fireEvent.change(screen.getByLabelText('默认敌人形象'),{target:{value:'female'}})
+  expect(last.portrait).toBeUndefined();expect(last.characterId).toBe('npc');expect(img('.battle-stage-actor')).toBe(pic)
+  fireEvent.change(screen.getByLabelText('引用已导入的人物立绘'),{target:{value:''}})
+  expect(img('.battle-stage-actor')).toBe(expectedBattleWoman);expect(last.characterId).toBeUndefined()
+  fireEvent.click(screen.getByText('还原通用场景'));expect(img('.battle-stage-back')).toBe(expectedBattleArena)
+  fireEvent.change(screen.getByLabelText('导入战斗场景'),{target:{files:[new File(['not an image'],'fail.txt',{type:'text/plain'})]}})
+  expect(await screen.findByRole('alert')).toHaveProperty('textContent',expect.stringContaining('请选择'))
+  expect(last).toMatchObject({interactive:true,gender:'female',win:[{op:'triggerEvent',eventId:'walk'}]})
+})
+
+it('读取图片期间改名不会回滚编辑；转到别的事件后不再写入旧图', async () => {
+  const scene='data:image/png;base64,CCCC'
+  let base:BattleDef={interactive:true,name:'原名',attrs:{},martialArts:[],win:[],lose:[]}
+  let finish!:(value:string)=>void
+  const load=vi.spyOn(media,'readImage').mockImplementation(()=>new Promise(resolve=>{finish=resolve}))
+  function Form({id}:{id:string}) {
+    const [b,set]=useState(base)
+    return <BattleEditor key={id} pack={pack} battle={b} onChange={next=>{if(next){base=next;set(next)}}}/>
+  }
+  const view=render(<Form id="a"/>)
+  const upload=(label:string)=>fireEvent.change(screen.getByLabelText(label),{target:{files:[new File(['fixture'],'fixture.png',{type:'image/png'})]}})
+  upload('导入战斗场景')
+  fireEvent.change(screen.getByLabelText('对手姓名'),{target:{value:'新名'}})
+  await act(async()=>finish(scene))
+  expect(base).toMatchObject({name:'新名',background:scene})
+  upload('导入本场专属立绘')
+  view.rerender(<Form id="b"/>)
+  await act(async()=>finish(scene))
+  expect(base.portrait).toBeUndefined()
+  expect(load).toHaveBeenCalledTimes(2)
 })

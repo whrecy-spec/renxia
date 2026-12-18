@@ -38,7 +38,7 @@ export function SyncPanel({ pack, view, controller, onClose, pairCode, onCloud }
   const refreshDevices = async () => { if (session) setDevices(await syncRequest('devices', 'GET', undefined, session)) }
   const connect = async (local: boolean) => {
     const next = await syncRequest<SyncSession>(local ? 'local-session' : 'connect', 'POST', local ? {} : { code: code.trim(), name: name.trim() || '手机' })
-    controller.connect(next)
+    await controller.connect(next)
     setCode('')
     await controller.tick()
   }
@@ -72,7 +72,7 @@ export function SyncPanel({ pack, view, controller, onClose, pairCode, onCloud }
       </>}
       {session && !pairedElsewhere && <>
         {view.status === 'conflict' && view.remote && <SyncConflict pack={pack} remote={view.remote} busy={busy} resolve={(use) => void task(() => controller.resolve(use))} />}
-        <div className="row sync-actions"><button disabled={busy} onClick={() => task(() => controller.tick())}>立即同步</button><button disabled={busy} onClick={() => task(async () => { controller.disconnect(); setPairing(null) })}>暂停本机同步</button><span className="small muted">本机名称：{session.name}</span></div>
+        <div className="row sync-actions"><button disabled={busy} onClick={() => task(() => controller.tick())}>立即同步</button><button disabled={busy} onClick={() => task(async () => { await controller.disconnect(); setPairing(null) })}>暂停本机同步</button><span className="small muted">本机名称：{session.name}</span></div>
         {info?.localAdmin && <section className="sync-pairing">
           <div className="row"><h3>让手机接着写</h3><span className="spacer" /><button className="primary" disabled={busy || view.status !== 'synced'} onClick={() => task(async () => { setPairing(await syncRequest('pairing', 'POST', {}, session)); setLinkIndex(0); setCopied(false) })}>{pairing ? '生成新的连接' : '生成手机连接'}</button></div>
           {view.status !== 'synced' && <p className="small muted">请先完成当前稿件的同步，再生成手机连接。</p>}

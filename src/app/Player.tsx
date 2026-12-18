@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ContentPack } from '../core'
-import { readPreview } from '../content/preview'
+import { readPreview, readLegacyPreview } from '../content/preview'
 import { validatePackShape, parsePack } from '../content/validation'
 import { featured } from './featured'
 import { routes, type PlayerMode } from './routes'
@@ -12,7 +12,7 @@ declare global {
 }
 interface Source { pack?: ContentPack; fromShare?: boolean; error?: string }
 
-function initialSource(mode: PlayerMode): Source {
+function initialSource(mode: PlayerMode, legacy: boolean): Source | null {
   // 早期的内嵌玩家版：损坏时终止，不回退到本地编辑器的稿件。
   const injected = window.__WUXIA_SHARE_CONTENT__
   if (injected !== undefined) {
@@ -22,8 +22,9 @@ function initialSource(mode: PlayerMode): Source {
   if (mode === 'featured') return featured && validatePackShape(featured.pack)
     ? { pack: featured.pack } : { error: '原创故事暂未上线。' }
   if (mode === 'preview') {
+    if (!legacy) return null
     try {
-      const pack = readPreview()
+      const pack = readLegacyPreview()
       if (pack?.events.some(e => e.enabled !== false)) return { pack }
     } catch { return { error: '当前作品读取失败，请在编辑器恢复稿件。' } }
     return { error: '还没有可预览的事件，先回编辑器写下第一篇吧。' }
@@ -31,8 +32,19 @@ function initialSource(mode: PlayerMode): Source {
   return {}
 }
 
-export default function PlayerApp({ mode = 'preview' }: { mode?: PlayerMode }) {
-  const [source, setSource] = useState<Source>(() => initialSource(mode))
+export const LegacyPlayer = (props: { mode?: PlayerMode }) => <PlayerApp {...props} legacy />
+
+export default function PlayerApp({ mode = 'preview', legacy = false }: { mode?: PlayerMode; legacy?: boolean }) {
+  const [source, setSource] = useState<Source | null>(() => initialSource(mode, legacy))
+  useEffect(() => {
+    if (initialSource(mode, legacy) !== null) return
+    let mounted = true
+    void readPreview().then(pack => {
+      if (!mounted) return
+      setSource(pack?.events.some(e => e.enabled !== false) ? { pack } : { error: '还没有可预览的事件，先回编辑器写下第一篇吧。' })
+    }).catch(() => { if (mounted) setSource({ error: '当前作品读取失败，请在编辑器恢复稿件。' }) })
+    return () => { mounted = false }
+  }, [mode, legacy])
   const [busy, setBusy] = useState(false)
   async function open(file?: File) {
     if (!file || busy) return
@@ -44,6 +56,7 @@ export default function PlayerApp({ mode = 'preview' }: { mode?: PlayerMode }) {
     } catch (e) { setSource({ error: e instanceof Error ? e.message : '无法读取文件，请重试。' }) }
     finally { setBusy(false) }
   }
+  if (source === null) return <p role="status">正在读取本机作品…</p>
   if (source.pack) return <Game pack={source.pack} fromShare={source.fromShare} navigation={source.fromShare ? undefined : <>
     <a href={routes.home}>首页</a>
     {mode === 'preview' ? <a href={routes.editor}>返回书案</a>

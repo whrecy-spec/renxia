@@ -1,4 +1,4 @@
-import type { Condition, ContentPack, Effect, EventDef } from '../core/types'
+import type { BattleDef, Condition, ContentPack, Effect, EventDef } from '../core/types'
 import { validatePackShape, packError } from './validation'
 
 /** JSON 备份保留扩展字段；公开作品仅包含运行时需要、经过校验的字段。 */
@@ -42,20 +42,23 @@ function effect(e: Effect): Effect {
   }
 }
 
+function fight(b: BattleDef): BattleDef {
+  return { ...pick(b, 'name','attrs','martialArts','interactive','portrait','characterId','background','gender'),
+    win: b.win.map(effect), lose: b.lose.map(effect) }
+}
+
 function scene(e: EventDef): EventDef {
   return {
     ...pick(e, 'id', 'kind', 'title', 'text', 'tags', 'checkChainRequires', 'excludeTags', 'weight',
       'priority', 'cooldownYears', 'once', 'minAge', 'maxAge', 'children', 'characters', 'enabled'),
+    battle: e.battle && fight(e.battle),
     requires: rule(e.requires), effects: e.effects?.map(effect),
     ending: e.ending && { endingId: e.ending.endingId, when: rule(e.ending.when) },
     choices: e.choices?.map(c => ({
       ...pick(c, 'id', 'text', 'hiddenWhenUnmet'),
       requires: rule(c.requires),
       effects: c.effects.map(effect),
-      battle: c.battle && {
-        ...pick(c.battle, 'name', 'attrs', 'martialArts'),
-        win: c.battle.win.map(effect), lose: c.battle.lose.map(effect),
-      },
+      battle: c.battle && fight(c.battle),
     })),
   }
 }
@@ -70,7 +73,9 @@ export function playerPack(pack: ContentPack, withAudio = true): ContentPack {
     schemaVersion: 1, ...pick(pack, 'packId', 'title', 'startAge', 'maxAge'), events,
     attrs: pack.attrs.map(a => pick(a, 'id', 'name', 'min', 'max', 'init', 'hidden', 'desc')),
     tags: pack.tags?.map(t => pick(t, 'id', 'name', 'desc')),
-    martialArts: pack.martialArts?.map(t => pick(t, 'id', 'name', 'desc')),
+    martialArts: pack.martialArts?.map(t => ({...pick(t,'id','name','desc','kind'),
+      moves:t.moves?.map(m => ({...pick(m,'id','name','base','attr','scale','cd','vfx'),
+        status:m.status && pick(m.status,'kind','value','duration','trigger')}))})),
     endings: pack.endings.map(e => ({ ...pick(e, 'id', 'title', 'text', 'priority'), requires: rule(e.requires) })),
     achievements: pack.achievements?.map(a => ({ ...pick(a, 'id', 'name', 'desc', 'hidden'), requires: rule(a.requires) })),
     origins: pack.origins?.map(o => ({ ...pick(o, 'id', 'name', 'desc', 'weight'), effects: o.effects.map(effect) })),

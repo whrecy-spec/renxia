@@ -10,11 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = 'scripts/alpha-files.txt'
 PUBLIC_NAME = 'renxia'
-PICTURES = set()
+PICTURES = {'docs/renxia-canvas.png', 'docs/renxia-combat.png', 'docs/renxia-home.png', 'docs/renxia-player.png'}
+COMBAT_ART = {f'src/player/combatArt/{n}.webp' for n in ('arena','male','female')}
 TOP = {'.gitattributes', '.gitignore', 'README.md', 'THIRD_PARTY_NOTICES.txt', 'LICENSE',
        'index.html', 'player.html', 'editor.html', 'package.json', 'package-lock.json',
        'tsconfig.json', 'vite.config.ts'}
-OTHER = {'src/assets/mountains.svg', MANIFEST, 'docs/offline.txt', 'dist-local/index.html', 'server/schema.sql'} | PICTURES
+OTHER = {'src/assets/mountains.svg', MANIFEST, 'docs/offline.txt', 'dist-local/index.html', 'server/schema.sql'} | PICTURES | COMBAT_ART
 
 
 def check(ok, message):
@@ -30,6 +31,9 @@ def content(name):
         r'(?:src|tests|scripts|docs|server)/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+\.(?:ts|tsx|mjs|mts|css|py|md)', name),
         '未允许的路径：' + name)
     raw = path.read_bytes()
+    if name in COMBAT_ART:
+        check(raw[:4] == b'RIFF' and raw[8:12] == b'WEBP',name)
+        return raw
     if name in PICTURES:
         check(raw.startswith(b'\x89PNG\r\n\x1a\n'), name)
         return raw

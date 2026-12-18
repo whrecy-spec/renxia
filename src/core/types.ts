@@ -75,13 +75,31 @@ export interface TagDef {
   desc?: string
 }
 
+export interface MartialMove {
+  id: string
+  name: string
+  base: number
+  attr: string
+  scale: number
+  cd: number
+  vfx: 'slash' | 'impact' | 'palm' | 'ward' | 'step'
+  status?: {kind: 'evade' | 'guard' | 'weaken'; value: number; duration: number; trigger: 'cast' | 'hit'}
+}
+
 export interface MartialArtDef {
+  kind?: 'external' | 'internal' | 'movement'
+  moves?: MartialMove[]
   id: string
   name: string
   desc?: string
 }
 
 export interface BattleDef {
+  interactive?: boolean
+  background?: string
+  portrait?: string
+  characterId?: string
+  gender?: 'male' | 'female'
   name: string
   attrs: Record<string, number>
   martialArts: string[]
@@ -102,6 +120,8 @@ export interface ChoiceDef {
 
 /** 事件（storylet）：内容 + 前置条件 + 效果 */
 export interface EventDef {
+  /** Default battle after resolving a choice; a choice-specific encounter takes precedence. */
+  battle?: BattleDef
   id: string
   /** random=随机池；chapter=强制章节/主线；chain=链式；flavor=纯文本小事件 */
   kind: 'random' | 'chapter' | 'chain' | 'flavor'
@@ -254,7 +274,11 @@ export interface SimulationRules {
 }
 
 /** 内容包 */
+export type EditorCanvasLayout = Record<string, Record<string, { x: number; y: number }>>
+
 export interface ContentPack {
+  /** Author backup only; keep out of player exports and sync. */
+  editorCanvasV1?: EditorCanvasLayout
   presentation?: Presentation
   rules?: SimulationRules
   schemaVersion: 1

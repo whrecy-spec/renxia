@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { mechanicsPack } from '../fixtures/mechanics'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 
 beforeEach(() => {
   localStorage.clear()

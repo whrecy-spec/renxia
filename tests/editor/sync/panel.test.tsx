@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { authoringFixture } from '../../fixtures/characters'
 import type { ContentPack } from '../../../src/core/types'
 import type { SyncDocument } from '../../../src/sync/protocol'
-import App from '../../../src/editor/App'
+import { LegacyEditor as App } from '../../../src/editor/App'
 import { SYNC_KEY } from '../../../src/editor/sync/client'
 import { StrictMode } from 'react'
 
@@ -43,7 +43,6 @@ it('已有本机稿首次连接遇到远端差异，比较并选择前不替换�
 })
 
 it('扫码连接去掉地址中的密钥，连接成功不把干净的示例覆盖到同步稿', async () => {
-  const timers = vi.spyOn(globalThis, 'setTimeout')
   window.history.replaceState(null, '', '/editor.html#pair=test-pair-secret')
   let document: SyncDocument = { pack: authoringFixture, revision: 3, deviceName: '创作电脑', updatedAt: null }
   const calls: string[] = []
@@ -54,14 +53,12 @@ it('扫码连接去掉地址中的密钥，连接成功不把干净的示例覆�
     return { ok: true, json: async () => value }
   }))
   render(<StrictMode><App /></StrictMode>)
-  const oldSave = timers.mock.calls.find((call) => call[1] === 500)?.[0]
-  expect(typeof oldSave).toBe('function')
+  // An untouched blank/template editor must not write a draft during startup.
+  expect(localStorage.getItem('shanhai-editor-project-v1')).toBeNull()
   expect(window.location.hash).toBe('')
   expect(await screen.findByText('已读取扫码连接，可直接连接创作电脑。')).toBeTruthy()
   fireEvent.click(await screen.findByRole('button', { name: '连接创作电脑' }))
   await waitFor(() => expect(screen.getByText('稿件已同步')).toBeTruthy())
-  // 模拟已经排队的旧保存任务晚于远端接收执行，不能把默认示例再写回。
-  act(() => { if (typeof oldSave === 'function') oldSave() })
   expect(JSON.parse(localStorage.getItem('shanhai-editor-project-v1')!).packId).toBe(authoringFixture.packId)
   expect(JSON.parse(localStorage.getItem(SYNC_KEY)!).base.revision).toBe(3)
   expect(calls).not.toContain('PUT document')

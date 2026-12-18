@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { authoringFixture } from '../fixtures/characters'
 import type { ContentPack } from '../../src/core'
-import App from '../../src/editor/App'
+import { LegacyEditor as App } from '../../src/editor/App'
 import { DirectedPlaytest } from '../../src/editor/components/DirectedPlaytest'
 
 const KEY = 'shanhai-editor-project-v1'

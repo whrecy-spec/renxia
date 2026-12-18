@@ -50,15 +50,25 @@ function effects(v: unknown, depth = 0): boolean {
     }
   })
 }
+const bound = (lo:number, hi:number, integer=false):Check => v => num(v) && v >= lo && v <= hi && (!integer || Number.isInteger(v))
+function martialMove(m:unknown) {
+  return named(m) && str(m.attr) && bound(0,999)(m.base) && bound(0,10)(m.scale) && bound(0,20,true)(m.cd)
+    && oneOf('slash','impact','palm','ward','step')(m.vfx) && optional(m.status,s => row(s)
+      && oneOf('evade','guard','weaken')(s.kind) && bound(0,100)(s.value) && bound(1,20,true)(s.duration)
+      && oneOf('cast','hit')(s.trigger))
+}
+function battle(b:unknown) {
+  return row(b) && str(b.name) && row(b.attrs) && Object.values(b.attrs).every(num) && strings(b.martialArts)
+    && effects(b.win) && effects(b.lose) && optional(b.gender,oneOf('male','female'))
+    && optional(b.interactive,bool) && optional(b.background,image) && optional(b.portrait,image) && optional(b.characterId,str)
+}
 function choice(c: unknown) {
   if (!def(c) || !str(c.text) || !optional(c.hiddenWhenUnmet, bool)
     || !optional(c.requires, condition) || !effects(c.effects)) return false
-  const b = c.battle
-  return !('battle' in c) || b === undefined || (row(b) && str(b.name) && row(b.attrs)
-    && Object.values(b.attrs).every(num) && strings(b.martialArts) && effects(b.win) && effects(b.lose))
+  return optional(c.battle,battle)
 }
 function event(e: unknown) {
-  return def(e) && str(e.title) && str(e.text) && oneOf('random', 'chapter', 'chain', 'flavor')(e.kind)
+  return def(e) && optional(e.battle,battle) && str(e.title) && str(e.text) && oneOf('random', 'chapter', 'chain', 'flavor')(e.kind)
     && strings(e.tags) && num(e.weight) && optional(e.note, str)
     && ['priority', 'cooldownYears', 'minAge', 'maxAge'].every(k => optional(e[k], num))
     && ['enabled', 'once', 'checkChainRequires'].every(k => optional(e[k], bool))
@@ -88,7 +98,9 @@ export function validatePackShape(v: unknown): v is ContentPack {
   return many('characters', character) && many('origins', opening)
     && many('talents', t => row(t) && opening(t) && num(t.rarity) && optional(t.exclude, strings))
     && many('achievements', a => named(a) && str(a.desc) && optional(a.hidden, bool) && optional(a.requires, condition))
-    && ['tags', 'martialArts'].every(k => many(k, x => named(x) && optional(x.desc, str)))
+    && many('tags',x => named(x) && optional(x.desc,str))
+    && many('martialArts',x => named(x) && optional(x.desc,str) && optional(x.kind,oneOf('external','internal','movement'))
+      && optional(x.moves,m => list(m,martialMove)))
     && many('storylines', l => def(l) && str(l.title) && str(l.summary) && list(l.chapters, c => def(c) && str(c.title)))
     && optional(v.startConfig, s => row(s) && ['originChoices', 'talentCount', 'rerolls'].every(k => optional(s[k], num))
       && optional(s.showTalentEffects, bool))

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { ContentPack, MartialArtDef } from '../../core'
 import { martialArtUses } from '../authoring'
 import { newId } from '../store'
+import { MoveEditor } from './MoveEditor'
 
 interface Props {
   pack: ContentPack
@@ -26,7 +27,7 @@ export function MartialArtsEditor({ pack, onChange, onOpenEvent }: Props) {
       <div className="authoring-heading">
         <div>
           <h1 id="martial-catalog-title">武学</h1>
-          <p>先在这里定义武学，再到事件、选项或开局里添加「学会武学」。剧情条件可以检查玩家是否掌握。每门武学在交手时增加 3 点攻击，也可为对手配置。</p>
+          <p>先在这里定义武学，再到事件、选项或开局里添加「学会武学」。再为每门武学编入多种招式，玩家出招时分别计算伤害、冷却和状态；对手也可习得这些武学。</p>
         </div>
         <button className="primary" onClick={() => onChange({ martialArts: [...arts, { id: newId('art'), name: '新武学' }] })}>+ 添加武学</button>
       </div>
@@ -38,6 +39,7 @@ export function MartialArtsEditor({ pack, onChange, onOpenEvent }: Props) {
             <article className="section martial-card" key={`${art.id}:${i}`}>
               <label className="field">武学名称<input value={art.name} onChange={(e) => update(i, { name: e.target.value })} /></label>
               <label className="field"><span>描述 <small className="muted">（选填）</small></span><textarea rows={2} value={art.desc ?? ''} onChange={(e) => update(i, { desc: e.target.value })} /></label>
+              <MoveEditor pack={pack} art={art} update={patch => update(i, patch)} />
               <div className="martial-card-footer">
                 <code>{art.id}</code>
                 <button className="ghost danger" disabled={uses.length > 0} onClick={() => remove(i)}>删除武学</button>

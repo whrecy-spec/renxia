@@ -5,7 +5,7 @@ import { authoringFixture } from '../fixtures/characters'
 import { LifeEngine } from '../../src/core'
 import { saveProject, validatePackShape } from '../../src/editor/store'
 import { PortraitEditor } from '../../src/editor/components/PortraitEditor'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 
 const createStory = () => {
   const p = structuredClone(authoringFixture)

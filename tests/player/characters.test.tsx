@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { authoringFixture } from '../fixtures/characters'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 
 beforeEach(() => { localStorage.clear(); localStorage.setItem('shanhai-editor-project-v1', JSON.stringify(authoringFixture)); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}) })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })

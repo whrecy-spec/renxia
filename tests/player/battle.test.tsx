@@ -7,7 +7,7 @@ import { mechanicsPack } from '../fixtures/mechanics'
 import { BattleEditor } from '../../src/editor/components/BattleEditor'
 import { loadProject, saveProject, validatePackShape } from '../../src/editor/store'
 import { findEventReferences } from '../../src/editor/references'
-import PlayerApp from '../../src/app/Player'
+import { LegacyPlayer as PlayerApp } from '../../src/app/Player'
 
 const battle: BattleDef = {
   name: '云客', attrs: { wugong: 25, genggu: 36 }, martialArts: ['yun'],
